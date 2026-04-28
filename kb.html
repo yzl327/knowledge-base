@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>知识库</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.11.0/styles/atom-one-dark.min.css">
+<style>
+  :root {
+    --bg: #0a0e14;
+    --surface: #12171f;
+    --border: #1e2a3a;
+    --primary: #39bae6;
+    --primary-dim: #1f3a4a;
+    --accent: #ff8f40;
+    --text: #b3c7db;
+    --text-dim: #5c6e82;
+    --text-bright: #e6f0fa;
+    --sidebar-w: 260px;
+    --nav-h: 56px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(57,186,230,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(57,186,230,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ========== NAV ========== */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    height: var(--nav-h);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px;
+    background: rgba(10,14,20,0.87);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  nav .logo a { font-size: 17px; font-weight: 700; color: var(--text-bright); text-decoration: none; letter-spacing: -0.3px; }
+  nav .logo span { color: var(--primary); }
+  nav .search-wrap { position: relative; flex: 0 0 320px; }
+  nav .search-wrap input {
+    width: 100%; height: 36px; border-radius: 18px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-bright); padding: 0 40px 0 16px;
+    font-size: 14px; outline: none; transition: border .2s;
+  }
+  nav .search-wrap input:focus { border-color: var(--primary); }
+  nav .search-wrap input::placeholder { color: var(--text-dim); }
+  nav .search-wrap .search-icon {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--text-dim); font-size: 15px; pointer-events: none;
+  }
+  nav .mobile-toggle {
+    display: none;
+    background: none; border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); font-size: 22px; padding: 4px 10px; cursor: pointer; line-height: 1;
+  }
+
+  /* ========== LAYOUT ========== */
+  .app { display: flex; padding-top: var(--nav-h); min-height: 100vh; position: relative; z-index: 1; }
+
+  /* ========== SIDEBAR ========== */
+  .sidebar {
+    position: fixed; top: var(--nav-h); left: 0; bottom: 0;
+    width: var(--sidebar-w);
+    background: rgba(18,23,31,0.6);
+    border-right: 1px solid var(--border);
+    padding: 24px 20px;
+    overflow-y: auto;
+    z-index: 50;
+    transition: transform .25s;
+  }
+  .sidebar .sec-heading {
+    font-size: 11px; font-weight: 600; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px;
+  }
+  .sidebar .filter-group { margin-bottom: 28px; }
+  .sidebar .filter-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 6px;
+    font-size: 14px; cursor: pointer;
+    color: var(--text); text-decoration: none;
+    transition: background .15s, color .15s;
+  }
+  .sidebar .filter-item:hover { background: rgba(57,186,230,0.08); color: var(--text-bright); }
+  .sidebar .filter-item.active { background: var(--primary-dim); color: var(--primary); font-weight: 600; }
+  .sidebar .filter-item .count { font-size: 11px; color: var(--text-dim); margin-left: auto; }
+
+  .tag-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag-cloud .tag {
+    font-size: 12px; padding: 4px 12px; border-radius: 14px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); cursor: pointer;
+    transition: all .18s; white-space: nowrap;
+  }
+  .tag-cloud .tag:hover { border-color: var(--primary); color: var(--primary); }
+  .tag-cloud .tag.active { background: var(--primary-dim); border-color: var(--primary); color: var(--primary); }
+
+  /* ========== SIDEBAR BACKDROP ========== */
+  .sidebar-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 49;
+    background: rgba(0,0,0,0.5);
+  }
+  .sidebar-backdrop.open { display: block; }
+
+  /* ========== MAIN ========== */
+  .main {
+    margin-left: var(--sidebar-w);
+    flex: 1; padding: 32px 36px;
+    min-height: calc(100vh - var(--nav-h));
+  }
+
+  /* ========== LIST VIEW ========== */
+  .note-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 18px;
+  }
+  .note-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 24px;
+    cursor: pointer;
+    transition: border-color .2s, transform .2s;
+  }
+  .note-card:hover { border-color: rgba(57,186,230,0.35); transform: translateY(-1px); }
+  .note-card .cat-badge {
+    font-size: 11px; color: var(--accent); font-weight: 500;
+    text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;
+    display: block;
+  }
+  .note-card h3 { font-size: 17px; color: var(--text-bright); font-weight: 600; margin-bottom: 8px; }
+  .note-card .summary { font-size: 14px; color: var(--text-dim); margin-bottom: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .note-card .meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .note-card .meta .date { font-size: 12px; color: var(--text-dim); }
+  .note-card .meta .tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .note-card .meta .tags span {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: var(--primary-dim); color: var(--primary);
+    border: 1px solid rgba(57,186,230,0.2);
+  }
+
+  /* ========== DETAIL VIEW ========== */
+  .detail { max-width: 780px; }
+  .detail .back-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; color: var(--text-dim); background: none; border: none;
+    cursor: pointer; padding: 6px 0; margin-bottom: 28px; transition: color .2s;
+  }
+  .detail .back-btn:hover { color: var(--primary); }
+  .detail .article-header { margin-bottom: 32px; }
+  .detail .article-header .cat-badge {
+    font-size: 11px; color: var(--accent); font-weight: 500;
+    text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: block;
+  }
+  .detail .article-header h1 { font-size: 30px; color: var(--text-bright); font-weight: 700; margin-bottom: 10px; letter-spacing: -0.5px; }
+  .detail .article-header .meta-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .detail .article-header .meta-row .date { font-size: 13px; color: var(--text-dim); }
+  .detail .article-header .meta-row .tags { display: flex; gap: 5px; }
+  .detail .article-header .meta-row .tags span {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: var(--primary-dim); color: var(--primary);
+    border: 1px solid rgba(57,186,230,0.2);
+  }
+  /* markdown content */
+  .article-body { font-size: 15px; line-height: 1.85; color: var(--text); }
+  .article-body h1, .article-body h2, .article-body h3, .article-body h4 { color: var(--text-bright); margin-top: 36px; margin-bottom: 14px; }
+  .article-body h1 { font-size: 26px; }
+  .article-body h2 { font-size: 22px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .article-body h3 { font-size: 18px; }
+  .article-body p { margin-bottom: 16px; }
+  .article-body code {
+    font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+    font-size: 13px; background: var(--primary-dim); color: var(--primary);
+    padding: 2px 6px; border-radius: 4px;
+  }
+  .article-body pre {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 8px;
+    padding: 20px; overflow-x: auto; margin-bottom: 20px; font-size: 13px; line-height: 1.6;
+  }
+  .article-body pre code { background: none; color: inherit; padding: 0; font-size: 13px; }
+  .article-body blockquote {
+    border-left: 3px solid var(--primary); padding: 8px 18px; margin: 20px 0;
+    background: rgba(57,186,230,0.05); border-radius: 0 6px 6px 0;
+    color: var(--text-dim); font-style: italic;
+  }
+  .article-body table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; }
+  .article-body th, .article-body td { padding: 10px 14px; text-align: left; border: 1px solid var(--border); }
+  .article-body th { background: var(--surface); color: var(--text-bright); font-weight: 600; }
+  .article-body ul, .article-body ol { padding-left: 22px; margin-bottom: 16px; }
+  .article-body li { margin-bottom: 4px; }
+  .article-body a { color: var(--primary); text-decoration: none; }
+  .article-body a:hover { text-decoration: underline; }
+  .article-body img { max-width: 100%; border-radius: 8px; }
+
+  /* ========== STATES ========== */
+  .empty-state {
+    text-align: center; padding: 80px 20px;
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 16px; opacity: 0.4; }
+  .empty-state p { color: var(--text-dim); font-size: 15px; }
+
+  .result-hint { font-size: 13px; color: var(--text-dim); margin-bottom: 18px; }
+
+  /* ========== RESPONSIVE ========== */
+  @media (max-width: 768px) {
+    .sidebar {
+      transform: translateX(-100%);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .mobile-toggle { display: block; }
+    .main { margin-left: 0; padding: 20px 16px; }
+    nav .search-wrap { flex: 1; max-width: 240px; }
+    .note-grid { grid-template-columns: 1fr; }
+    .detail .article-header h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <button class="mobile-toggle" id="menuBtn" aria-label="菜单">&#9776;</button>
+    <div class="logo"><a href="#/">&lt;<span>KB</span>/&gt;</a></div>
+  </div>
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="搜索笔记..." autocomplete="off">
+    <span class="search-icon">&#128269;</span>
+  </div>
+  <div></div>
+</nav>
+
+<div class="app">
+  <div class="sidebar-backdrop" id="backdrop"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="filter-group" id="categoryGroup">
+      <div class="sec-heading">分类</div>
+    </div>
+    <div class="filter-group">
+      <div class="sec-heading">标签</div>
+      <div class="tag-cloud" id="tagCloud"></div>
+    </div>
+  </aside>
+
+  <main class="main" id="main"></main>
+</div>
+
+<!-- ======== INLINE MANIFEST ======== -->
+<script id="manifest-data" type="application/json">
+[
+  {
+    "slug": "react-performance",
+    "title": "React 性能优化实践",
+    "category": "前端",
+    "tags": ["React", "性能优化"],
+    "date": "2026-04-20",
+    "summary": "记录常见的 React 性能优化手段，包括 memo、useMemo、虚拟列表等方案的适用场景与取舍。"
+  },
+  {
+    "slug": "css-grid-guide",
+    "title": "CSS Grid 布局完全指南",
+    "category": "前端",
+    "tags": ["CSS", "布局"],
+    "date": "2026-03-15",
+    "summary": "从 grid-template 到 auto-fill 自适应，覆盖 Grid 布局核心概念与实际案例。"
+  },
+  {
+    "slug": "git-workflow",
+    "title": "团队 Git 工作流规范",
+    "category": "工程化",
+    "tags": ["Git", "协作"],
+    "date": "2026-02-28",
+    "summary": "基于 Trunk-Based Development 的分支策略，commit message 规范与 Code Review 流程。"
+  },
+  {
+    "slug": "ts-utility-types",
+    "title": "TypeScript 工具类型速查",
+    "category": "前端",
+    "tags": ["TypeScript", "类型系统"],
+    "date": "2026-01-10",
+    "summary": "Partial、Required、Pick、Omit 等内置工具类型的实现原理与使用场景备忘。"
+  },
+  {
+    "slug": "docker-cheatsheet",
+    "title": "Docker 常用命令速查表",
+    "category": "DevOps",
+    "tags": ["Docker", "运维"],
+    "date": "2025-12-05",
+    "summary": "镜像构建、容器管理、Compose 编排等高频命令整理。"
+  },
+  {
+    "slug": "claude-code-guide",
+    "title": "Claude Code 安装使用教程",
+    "category": "工具",
+    "tags": ["Claude Code", "AI"],
+    "date": "2026-04-27",
+    "summary": "Claude Code 的安装、配置、基本使用及常见开发场景的完整教程。"
+  },
+  {
+    "slug": "github-guide",
+    "title": "GitHub 使用教程",
+    "category": "工具",
+    "tags": ["GitHub", "Git"],
+    "date": "2026-04-27",
+    "summary": "从注册到 PR，覆盖 GitHub 常用操作、分支管理、协作流程的完整教程。"
+  }
+]
+</script>
+
+<!-- ======== INLINE MARKDOWN NOTES ======== -->
+<script id="note-react-performance" type="text/markdown">
+# React 性能优化实践
+
+## 组件渲染优化
+
+### React.memo
+
+```jsx
+const ExpensiveList = React.memo(({ items }) => {
+  return items.map(item => <ListItem key={item.id} {...item} />);
+});
+```
+
+`memo` 对 props 做浅比较，避免父组件更新导致子组件无意义重渲染。**适用场景**：纯展示组件、列表项组件。
+
+### useMemo / useCallback
+
+```jsx
+const sorted = useMemo(() => items.sort(compare), [items, compare]);
+const handleClick = useCallback((id) => dispatch({ type: 'SELECT', id }), [dispatch]);
+```
+
+**原则**：只在真正需要稳定引用（如传递给 memo 子组件）或计算开销明显时使用，不要无差别包裹。
+
+## 列表虚拟化
+
+长列表（> 100 项）使用虚拟滚动只渲染可视区域：
+
+- **react-window** — 轻量（2KB），覆盖多数场景
+- **react-virtuoso** — 支持动态高度，免测量
+
+## 代码分割
+
+```jsx
+const Editor = React.lazy(() => import('./Editor'));
+```
+
+结合 `Suspense` + `React.lazy`，将非首屏组件按路由或交互时机延迟加载。
+
+## 关键指标
+
+| 指标 | 目标值 |
+|------|--------|
+| FCP | < 1.8s |
+| LCP | < 2.5s |
+| TBT | < 200ms |
+
+> 优化方向：减少 bundle 体积、图片懒加载、关键 CSS 内联、合理使用缓存策略。
+</script>
+
+<script id="note-css-grid-guide" type="text/markdown">
+# CSS Grid 布局完全指南
+
+## 基础概念
+
+Grid 是二维布局系统，同时控制**行**与**列**。
+
+```css
+.container {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: auto;
+  gap: 16px;
+}
+```
+
+## 常用模式
+
+### auto-fill 自适应卡片
+
+```css
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+```
+
+无需媒体查询即可实现响应式卡片网格。
+
+### 圣杯布局
+
+```css
+.layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  grid-template-rows: 56px 1fr auto;
+  grid-template-areas:
+    "header  header"
+    "sidebar main"
+    "footer  footer";
+  min-height: 100vh;
+}
+```
+
+### 居中简写
+
+```css
+.center {
+  display: grid;
+  place-items: center;
+}
+```
+
+## Grid vs Flexbox
+
+| 场景 | 选择 |
+|------|------|
+| 一维排列（行或列） | Flexbox |
+| 二维布局（行和列） | Grid |
+| 内容优先撑开 | Flexbox |
+| 布局优先固定 | Grid |
+</script>
+
+<script id="note-git-workflow" type="text/markdown">
+# 团队 Git 工作流规范
+
+## 分支策略
+
+基于 **Trunk-Based Development**：
+
+```
+main ← feature/* ← 个人开发
+```
+
+- `main` 始终可部署
+- `feature/*` 生命周期尽量短（< 2 天），避免长驻分支
+- 每天至少一次从 `main` 变基，减少冲突
+
+## Commit 规范
+
+```
+<type>(<scope>): <subject>
+
+feat(auth): add OAuth2 login support
+fix(cart): correct total calculation on remove
+refactor(api): extract request interceptor
+```
+
+允许的 type：`feat` `fix` `refactor` `docs` `style` `test` `chore` `perf`
+
+## Code Review 流程
+
+1. 提交 PR，附描述 + 截图（如有 UI 变更）
+2. 至少一位同事 Approve
+3. CI 全绿后由作者自己合并
+
+> CR 关注点：逻辑正确性 > 安全 > 性能 > 可读性 > 风格（风格交给 Linter）。
+</script>
+
+<script id="note-ts-utility-types" type="text/markdown">
+# TypeScript 工具类型速查
+
+## 内置工具类型
+
+### Partial\<T>
+将所有属性变为可选。
+```ts
+type Partial<T> = { [P in keyof T]?: T[P] };
+```
+
+### Required\<T>
+将所有属性变为必填。
+```ts
+type Required<T> = { [P in keyof T]-?: T[P] };
+```
+
+### Pick\<T, K>
+从 T 中选取指定属性。
+```ts
+type Pick<T, K extends keyof T> = { [P in K]: T[P] };
+```
+
+### Omit\<T, K>
+从 T 中排除指定属性。
+```ts
+type Omit<T, K extends keyof any> = Pick<T, Exclude<keyof T, K>>;
+```
+
+### Record\<K, V>
+构造键类型为 K、值类型为 V 的对象。
+```ts
+type Record<K extends keyof any, V> = { [P in K]: V };
+```
+
+## 常见自定义工具类型
+
+```ts
+// 深度 Partial
+type DeepPartial<T> = { [P in keyof T]?: DeepPartial<T[P]> };
+
+// 提取函数返回值
+type Return<T> = T extends (...args: any[]) => infer R ? R : never;
+
+// 排除 null/undefined
+type NonNullable<T> = T extends null | undefined ? never : T;
+```
+</script>
+
+<script id="note-docker-cheatsheet" type="text/markdown">
+# Docker 常用命令速查表
+
+## 镜像管理
+
+```bash
+# 构建镜像
+docker build -t myapp:v1 .
+
+# 查看本地镜像
+docker images
+
+# 删除镜像
+docker rmi myapp:v1
+```
+
+## 容器管理
+
+```bash
+# 运行容器
+docker run -d -p 3000:3000 --name app myapp:v1
+
+# 查看运行中的容器
+docker ps
+
+# 进入容器
+docker exec -it app sh
+
+# 查看日志
+docker logs -f app
+
+# 停止并删除
+docker stop app && docker rm app
+```
+
+## Docker Compose
+
+```yaml
+version: '3.8'
+services:
+  app:
+    build: .
+    ports: ['3000:3000']
+    depends_on: [db]
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: myapp
+```
+
+```bash
+docker compose up -d      # 启动所有服务
+docker compose down       # 停止并清理
+docker compose logs -f    # 查看日志
+```
+
+## 常用清理
+
+```bash
+docker system prune -a    # 清理所有未使用资源
+docker volume prune       # 清理未使用卷
+```
+</script>
+
+<script id="note-claude-code-guide" type="text/markdown">
+# Claude Code 安装使用教程
+
+## Claude Code 是什么
+
+Claude Code 是 Anthropic 提供的一种面向开发者的 AI 编程工具，通常用于：
+
+- 代码编写、补全、解释
+- 项目分析
+- 调试辅助
+- 文件修改建议
+
+它可以帮助开发者在终端或编辑器中更高效地完成编程任务。
+
+## 安装前准备
+
+### 1. 一个可用的 Claude / Anthropic 账号
+你通常需要先注册并登录 Anthropic 相关服务。
+
+### 2. 支持的操作系统
+macOS / Linux / Windows（通过 WSL、终端工具使用）
+
+### 3. Node.js 环境
+
+```bash
+node -v
+npm -v
+```
+
+如果输出版本号，说明安装成功。
+
+## 安装 Claude Code
+
+### 方式一：通过 npm 安装
+
+```bash
+npm install -g @anthropic-ai/claude-code
+```
+
+安装完成后检查：
+
+```bash
+claude --version
+```
+
+### 方式二：通过官方安装脚本
+
+```bash
+curl -fsSL https://... | bash
+```
+
+### 方式三：通过包管理器
+
+```bash
+brew install claude-code
+```
+
+## 配置 Claude Code
+
+### API Key 认证
+
+#### macOS / Linux
+```bash
+export ANTHROPIC_API_KEY="你的API_KEY"
+```
+
+#### Windows PowerShell
+```powershell
+$env:ANTHROPIC_API_KEY="你的API_KEY"
+```
+
+写入 shell 配置文件（`~/.bashrc` / `~/.zshrc`）可长期生效。
+
+## 基本使用方法
+
+### 1. 直接提问
+```
+帮我解释这段 JavaScript 代码
+帮我生成一个 Python 爬虫示例
+```
+
+### 2. 分析项目
+```
+请帮我分析当前项目的目录结构
+```
+
+### 3. 修改文件
+```
+请帮我优化 app.js 的代码
+```
+
+### 4. 生成代码
+```
+帮我写一个 React 登录页
+帮我写一个 Python Flask 接口
+```
+
+## 常用使用场景
+
+- 代码解释：读不懂老代码时让它解释逻辑
+- 代码重构：对复杂代码进行重构和优化
+- bug 排查：把报错信息贴给它分析原因
+- 生成新功能：根据需求生成页面、接口、脚本
+- 文档编写：生成 README、接口说明、注释
+
+## 使用技巧
+
+1. 提示词尽量明确
+2. 让它先分析，再修改
+3. 大项目建议分模块处理
+4. 重要修改前先备份
+5. 对生成代码进行人工检查
+6. 结合 Git 做版本管理
+
+## 注意事项
+
+- 不要把敏感信息直接交给 AI
+- 修改前最好备份代码
+- AI 生成代码后要自己测试
+- 生产环境代码要人工审核
+- 保持 Git 版本提交习惯
+</script>
+
+<script id="note-github-guide" type="text/markdown">
+# GitHub 使用教程
+
+## 什么是 GitHub
+
+GitHub 是一个基于 Git 的代码托管平台，主要用于：
+
+- 存放和管理代码
+- 进行版本控制
+- 多人协作开发
+- 记录项目历史
+- 方便开源分享
+
+## Git、GitHub 和本地仓库的区别
+
+| 概念 | 说明 |
+|------|------|
+| Git | 版本控制工具，管理文件历史版本 |
+| GitHub | 在线平台，托管 Git 仓库 |
+| 本地仓库 | 电脑上的项目目录，Git 记录代码变化 |
+
+## GitHub 基本概念
+
+- **Repository（仓库）**：存放项目代码的地方
+- **Commit（提交）**：每次修改保存称为一次提交
+- **Branch（分支）**：代码的独立开发线
+- **Pull Request（PR）**：向主分支提出合并请求
+- **Fork**：复制别人的仓库到自己的账号
+- **Clone**：把远程仓库下载到本地
+- **Push**：本地代码上传到 GitHub
+- **Pull**：拉取远程最新代码到本地
+
+## 使用前准备
+
+### 安装 Git
+
+```bash
+git --version
+```
+
+### 配置用户信息
+
+```bash
+git config --global user.name "你的名字"
+git config --global user.email "你的邮箱"
+```
+
+## 将本地项目上传到 GitHub
+
+```bash
+git init
+git add .
+git commit -m "第一次提交"
+git remote add origin https://github.com/用户名/仓库名.git
+git branch -M main
+git push -u origin main
+```
+
+## 从 GitHub 克隆项目
+
+```bash
+git clone https://github.com/用户名/仓库名.git
+cd 仓库名
+```
+
+## 日常开发常用操作
+
+```bash
+git status                  # 查看仓库状态
+git log                     # 查看提交历史
+git branch                  # 查看当前分支
+git pull origin main        # 拉取最新代码
+git add .
+git commit -m "更新内容"
+git push
+```
+
+## 分支的使用
+
+```bash
+git branch feature-login          # 创建分支
+git checkout feature-login        # 切换分支
+git checkout -b feature-login     # 创建并切换
+git merge feature-login           # 合并分支
+```
+
+## Pull Request 流程
+
+1. 在自己的分支上完成开发
+2. push 到 GitHub
+3. 在 GitHub 页面点击 Pull Request
+4. 填写说明并提交
+5. 由团队成员审核
+6. 审核通过后合并到主分支
+
+## 使用建议
+
+1. 养成频繁提交的习惯
+2. 每次提交写清楚说明
+3. 不要把敏感信息上传到仓库
+4. 使用分支开发新功能
+5. 定期同步远程仓库
+6. 认真管理 README 文件
+
+## 核心命令速记
+
+```bash
+git init
+git add .
+git commit -m "说明"
+git push
+git pull
+git clone
+```
+</script>
+
+<!-- ======== CDN LIBS ======== -->
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.11.0/lib/highlight.min.js"></script>
+
+<script>
+// ==================== DATA ====================
+// Read manifest from inline script tag (no fetch needed → works with file://)
+const manifestEl = document.getElementById('manifest-data');
+const manifest = JSON.parse(manifestEl.textContent);
+
+// Read markdown notes from inline script tags
+const noteContents = {};
+document.querySelectorAll('script[type="text/markdown"]').forEach(el => {
+  const slug = el.id.replace(/^note-/, '');
+  noteContents[slug] = el.textContent;
+});
+
+// ==================== STATE ====================
+let selectedCategory = null;
+let selectedTags = new Set();
+let searchQuery = '';
+let currentSlug = null;
+
+// ==================== DOM ====================
+const mainEl = document.getElementById('main');
+const sidebarEl = document.getElementById('sidebar');
+const categoryGroup = document.getElementById('categoryGroup');
+const tagCloud = document.getElementById('tagCloud');
+const searchInput = document.getElementById('searchInput');
+const menuBtn = document.getElementById('menuBtn');
+const backdrop = document.getElementById('backdrop');
+
+// ==================== ROUTE ====================
+function parseHash() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  if (!raw) return {};
+  const parts = {};
+  for (const p of raw.split('&')) {
+    const [k, v] = p.split('=');
+    if (k === 'slug') parts.slug = decodeURIComponent(v || '');
+    if (k === 'cat') parts.cat = decodeURIComponent(v || '');
+    if (k === 'tags') parts.tags = (v || '').split(',').filter(Boolean).map(decodeURIComponent);
+    if (k === 'q') parts.q = decodeURIComponent(v || '');
+  }
+  return parts;
+}
+
+function pushHash(params) {
+  const parts = [];
+  if (params.slug) parts.push('slug=' + encodeURIComponent(params.slug));
+  if (params.cat) parts.push('cat=' + encodeURIComponent(params.cat));
+  if (params.tags && params.tags.size > 0) parts.push('tags=' + [...params.tags].map(encodeURIComponent).join(','));
+  if (params.q) parts.push('q=' + encodeURIComponent(params.q));
+  const hash = parts.length ? '#/' + parts.join('&') : '';
+  if (location.hash !== '#' + (parts.length ? parts.join('&') : '')) {
+    history.pushState(null, '', location.hash ? hash : '#');
+  } else if (!hash && location.hash) {
+    history.replaceState(null, '', location.pathname);
+  }
+}
+
+function applyHash() {
+  const params = parseHash();
+  selectedCategory = params.cat || null;
+  selectedTags = new Set(params.tags || []);
+  searchQuery = params.q || '';
+  currentSlug = params.slug || null;
+  searchInput.value = searchQuery;
+}
+
+// ==================== FILTER ====================
+function getAllCategories() {
+  const set = new Set();
+  manifest.forEach(n => set.add(n.category));
+  return [...set].sort();
+}
+
+function getAllTags() {
+  const map = new Map();
+  manifest.forEach(n => n.tags.forEach(t => map.set(t, (map.get(t) || 0) + 1)));
+  return [...map.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+function filterNotes() {
+  return manifest.filter(n => {
+    if (selectedCategory && n.category !== selectedCategory) return false;
+    if (selectedTags.size > 0 && !n.tags.some(t => selectedTags.has(t))) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      const hay = [n.title, n.summary, n.category, ...n.tags].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+// ==================== RENDER SIDEBAR ====================
+function renderSidebar() {
+  // categories
+  const cats = getAllCategories();
+  const allCount = manifest.length;
+  let catHTML = `<a class="filter-item${!selectedCategory ? ' active' : ''}" data-cat="">全部<span class="count">${allCount}</span></a>`;
+  cats.forEach(c => {
+    const count = manifest.filter(n => n.category === c).length;
+    catHTML += `<a class="filter-item${selectedCategory === c ? ' active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}<span class="count">${count}</span></a>`;
+  });
+  categoryGroup.innerHTML = '<div class="sec-heading">分类</div>' + catHTML;
+
+  // tags
+  const tags = getAllTags();
+  let tagHTML = '';
+  tags.forEach(([t, c]) => {
+    tagHTML += `<span class="tag${selectedTags.has(t) ? ' active' : ''}" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</span>`;
+  });
+  tagCloud.innerHTML = tagHTML;
+}
+
+// ==================== RENDER MAIN ====================
+function renderList() {
+  const notes = filterNotes();
+  mainEl.innerHTML = '';
+
+  if (searchQuery || selectedCategory || selectedTags.size > 0) {
+    const hint = document.createElement('div');
+    hint.className = 'result-hint';
+    hint.textContent = `找到 ${notes.length} 篇笔记`;
+    mainEl.appendChild(hint);
+  }
+
+  if (notes.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = '<div class="icon">&#128218;</div><p>没有匹配的笔记</p>';
+    mainEl.appendChild(empty);
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'note-grid';
+  notes.forEach(n => {
+    const card = document.createElement('div');
+    card.className = 'note-card';
+    card.innerHTML = `
+      <span class="cat-badge">${escapeHtml(n.category)}</span>
+      <h3>${escapeHtml(n.title)}</h3>
+      <p class="summary">${escapeHtml(n.summary)}</p>
+      <div class="meta">
+        <span class="date">${escapeHtml(n.date)}</span>
+        <span class="tags">${n.tags.map(t => `<span>${escapeHtml(t)}</span>`).join('')}</span>
+      </div>
+    `;
+    card.addEventListener('click', () => navigate({ slug: n.slug }));
+    grid.appendChild(card);
+  });
+  mainEl.appendChild(grid);
+}
+
+function renderDetail(slug) {
+  const note = manifest.find(n => n.slug === slug);
+  if (!note) { renderList(); return; }
+
+  const mdContent = noteContents[slug];
+
+  mainEl.innerHTML = '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'detail';
+
+  const back = document.createElement('button');
+  back.className = 'back-btn';
+  back.innerHTML = '&#8592; 返回列表';
+  back.addEventListener('click', () => navigate({ slug: null }));
+
+  const header = document.createElement('div');
+  header.className = 'article-header';
+  header.innerHTML = `
+    <span class="cat-badge">${escapeHtml(note.category)}</span>
+    <h1>${escapeHtml(note.title)}</h1>
+    <div class="meta-row">
+      <span class="date">${escapeHtml(note.date)}</span>
+      <span class="tags">${note.tags.map(t => `<span>${escapeHtml(t)}</span>`).join('')}</span>
+    </div>
+  `;
+
+  const body = document.createElement('div');
+  body.className = 'article-body';
+  body.innerHTML = mdContent ? marked.parse(mdContent) : '<p style="color:var(--accent)">笔记内容未找到</p>';
+
+  wrap.appendChild(back);
+  wrap.appendChild(header);
+  wrap.appendChild(body);
+  mainEl.appendChild(wrap);
+
+  if (typeof hljs !== 'undefined') hljs.highlightAll();
+}
+
+// ==================== NAVIGATE ====================
+function navigate(params) {
+  if ('slug' in params) currentSlug = params.slug;
+  if ('cat' in params) selectedCategory = params.cat;
+  if ('tags' in params) selectedTags = params.tags;
+  if ('q' in params) searchQuery = params.q;
+
+  pushHash({
+    slug: currentSlug || null,
+    cat: selectedCategory || null,
+    tags: selectedTags,
+    q: searchQuery || null
+  });
+
+  renderSidebar();
+
+  if (currentSlug) {
+    renderDetail(currentSlug);
+    window.scrollTo(0, 0);
+  } else {
+    renderList();
+  }
+}
+
+// ==================== EVENTS ====================
+searchInput.addEventListener('input', () => {
+  searchQuery = searchInput.value.trim();
+  navigate({ slug: null, q: searchQuery || null });
+});
+
+categoryGroup.addEventListener('click', e => {
+  const item = e.target.closest('.filter-item');
+  if (!item) return;
+  const cat = item.dataset.cat || null;
+  navigate({ slug: null, cat });
+});
+
+tagCloud.addEventListener('click', e => {
+  const tag = e.target.closest('.tag');
+  if (!tag) return;
+  const t = tag.dataset.tag;
+  const next = new Set(selectedTags);
+  if (next.has(t)) next.delete(t); else next.add(t);
+  navigate({ slug: null, tags: next });
+});
+
+menuBtn.addEventListener('click', () => {
+  sidebarEl.classList.toggle('open');
+  backdrop.classList.toggle('open');
+});
+backdrop.addEventListener('click', () => {
+  sidebarEl.classList.remove('open');
+  backdrop.classList.remove('open');
+});
+
+window.addEventListener('popstate', () => {
+  applyHash();
+  renderSidebar();
+  if (currentSlug) renderDetail(currentSlug); else renderList();
+  sidebarEl.classList.remove('open');
+  backdrop.classList.remove('open');
+});
+
+// ==================== UTILS ====================
+function escapeHtml(s) {
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return s.replace(/[&<>"']/g, c => map[c]);
+}
+
+// ==================== INIT ====================
+function init() {
+  applyHash();
+  renderSidebar();
+  if (currentSlug) renderDetail(currentSlug); else renderList();
+}
+
+init();
+</script>
+
+</body>
+</html>
