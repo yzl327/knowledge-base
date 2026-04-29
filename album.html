@@ -1,0 +1,2129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能相册</title>
+<style>
+  :root {
+    --bg: #f5f5f0;
+    --surface: #ffffff;
+    --border: #e6e4df;
+    --border-light: #f0ede8;
+    --primary: #02be6b;
+    --primary-hover: #00a25a;
+    --primary-dim: #e6f7ef;
+    --accent: #ff6b35;
+    --text: #4a4a4a;
+    --text-dim: #999;
+    --text-bright: #1a1a1a;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.1);
+    --shadow-lg: 0 12px 40px rgba(0,0,0,0.12);
+    --radius-sm: 8px;
+    --radius: 14px;
+    --radius-lg: 20px;
+    --nav-h: 64px;
+    --tab-h: 60px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+    padding-top: var(--nav-h);
+    padding-bottom: var(--tab-h);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== BACKGROUND LAYER ===== */
+  .bg-layer {
+    position: fixed; inset: 0; z-index: 0;
+    background-size: cover; background-position: center;
+    background-attachment: fixed; background-repeat: no-repeat;
+    display: none;
+  }
+  .bg-frost {
+    position: fixed; inset: 0; z-index: 1;
+    backdrop-filter: blur(30px) saturate(120%);
+    -webkit-backdrop-filter: blur(30px) saturate(120%);
+    background: rgba(245,245,240,0.45);
+    display: none;
+  }
+  body.has-bg { background: transparent; }
+  body.has-bg .bg-layer,
+  body.has-bg .bg-frost { display: block; }
+  body.has-bg main { position: relative; z-index: 2; }
+  body.has-bg nav { background: rgba(255,255,255,0.7); }
+
+  /* ===== NAV ===== */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    height: var(--nav-h);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid var(--border-light);
+    box-shadow: 0 1px 0 rgba(0,0,0,0.02);
+  }
+  nav .logo {
+    font-size: 20px; font-weight: 700; color: var(--text-bright);
+    letter-spacing: -0.5px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  }
+  nav .logo .logo-icon {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, #02be6b, #00d4aa);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; color: #fff;
+  }
+  nav .nav-actions { display: flex; gap: 6px; align-items: center; }
+  nav .btn-icon {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: transparent; border: none;
+    color: var(--text); font-size: 19px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .2s;
+  }
+  nav .btn-icon:hover { background: #f0ede8; color: var(--text-bright); }
+  nav .btn-icon.upload-btn {
+    background: var(--primary); color: #fff; width: auto; padding: 0 18px;
+    font-size: 14px; font-weight: 600; gap: 6px; border-radius: 12px;
+  }
+  nav .btn-icon.upload-btn:hover { background: var(--primary-hover); }
+
+  /* ===== MAIN ===== */
+  main {
+    position: relative; z-index: 1;
+    padding: 28px; max-width: 1400px; margin: 0 auto;
+    min-height: calc(100vh - var(--nav-h) - var(--tab-h));
+  }
+
+  /* ===== HERO SEARCH ===== */
+  .hero-search {
+    text-align: center; padding: 40px 20px 32px;
+  }
+  .hero-search h1 {
+    font-size: 28px; font-weight: 700; color: var(--text-bright);
+    letter-spacing: -0.5px; margin-bottom: 8px;
+  }
+  .hero-search .sub { font-size: 15px; color: var(--text-dim); margin-bottom: 24px; }
+  .search-box {
+    display: flex; align-items: center; max-width: 600px; margin: 0 auto;
+    background: var(--surface); border: 2px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .search-box:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(2,190,107,0.12);
+  }
+  .search-box input {
+    flex: 1; border: none; outline: none; padding: 14px 18px;
+    font-size: 15px; color: var(--text-bright); background: transparent;
+    font-family: inherit;
+  }
+  .search-box input::placeholder { color: #bbb; }
+  .search-box .s-btn {
+    padding: 10px 22px; margin: 4px; border-radius: 12px;
+    border: none; background: var(--primary); color: #fff;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    font-family: inherit; white-space: nowrap;
+    transition: background .2s;
+  }
+  .search-box .s-btn:hover { background: var(--primary-hover); }
+
+  /* ===== QUICK ACTIONS ===== */
+  .quick-actions { display: flex; gap: 10px; margin-bottom: 24px; overflow-x: auto; padding-bottom: 4px; }
+  .quick-actions .qa-btn {
+    flex-shrink: 0; padding: 8px 18px; border-radius: 24px;
+    font-size: 13px; font-weight: 500;
+    border: 1.5px solid var(--border); background: var(--surface);
+    color: var(--text); cursor: pointer; white-space: nowrap;
+    transition: all .2s; font-family: inherit;
+    box-shadow: var(--shadow-sm);
+  }
+  .quick-actions .qa-btn:hover {
+    border-color: var(--primary); color: var(--primary);
+    box-shadow: var(--shadow-md);
+  }
+  .quick-actions .qa-btn.accent {
+    background: var(--primary); color: #fff; border-color: var(--primary);
+    font-weight: 600;
+  }
+  .quick-actions .qa-btn.accent:hover { background: var(--primary-hover); }
+
+  /* ===== TOOLBAR ===== */
+  .toolbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 18px; padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .toolbar .count { font-size: 14px; color: var(--text-dim); font-weight: 500; }
+  .toolbar .layout-toggle { display: flex; gap: 4px; background: var(--border-light); border-radius: 10px; padding: 3px; }
+  .toolbar .layout-toggle button {
+    width: 36px; height: 32px; border-radius: 8px; border: none;
+    background: transparent; color: var(--text-dim); cursor: pointer;
+    font-size: 15px; transition: all .2s;
+  }
+  .toolbar .layout-toggle button.active {
+    background: var(--surface); color: var(--text-bright);
+    box-shadow: var(--shadow-sm);
+  }
+  .tb-actions { display: flex; align-items: center; gap: 10px; }
+  .tb-sel-btn {
+    background: none; border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 14px; cursor: pointer;
+    font-size: 13px; color: var(--text); font-weight: 500;
+    transition: all .2s;
+  }
+  .tb-sel-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .tb-sel-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .tb-bg-btn {
+    background: none; border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 14px; cursor: pointer;
+    font-size: 13px; color: var(--text); font-weight: 500;
+    transition: all .2s;
+  }
+  .tb-bg-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .tb-bg-btn.has-bg-indicator { border-color: var(--accent); color: var(--accent); }
+
+  /* ===== WATERFALL ===== */
+  .waterfall { column-count: 4; column-gap: 16px; }
+  .waterfall .photo-item { break-inside: avoid; margin-bottom: 16px; }
+  .photo-item {
+    position: relative; overflow: hidden;
+    cursor: pointer; background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow .4s ease;
+  }
+  .photo-item:hover { z-index: 2; }
+  .photo-item img {
+    width: 100%; display: block;
+    transition: transform .4s cubic-bezier(0.25,0.46,0.45,0.94);
+    transform: scale(1);
+  }
+  .photo-item:hover img { transform: scale(1.06); }
+  .photo-item .overlay {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 36px 16px 14px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.55));
+    opacity: 0; transition: opacity .3s; pointer-events: none;
+  }
+  .photo-item:hover .overlay { opacity: 1; }
+  .photo-item .overlay .loc { font-size: 12px; color: #fff; margin-bottom: 3px; font-weight: 500; }
+  .photo-item .overlay .date { font-size: 11px; color: rgba(255,255,255,0.75); }
+  .photo-item .fav-badge {
+    position: absolute; top: 10px; right: 10px;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(255,255,255,0.9); backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    z-index: 1;
+  }
+
+  /* ===== GRID ===== */
+  .grid-layout {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .grid-layout .photo-item { margin-bottom: 0; aspect-ratio: 1; }
+  .grid-layout .photo-item img { height: 100%; object-fit: cover; }
+
+  /* ===== UPLOAD ZONE ===== */
+  .upload-zone {
+    border: 2px dashed #d5d2cb; border-radius: var(--radius-lg);
+    padding: 44px 20px; text-align: center; cursor: pointer;
+    transition: all .25s; margin-bottom: 24px;
+    background: var(--surface);
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--primary); background: var(--primary-dim);
+  }
+  .upload-zone .icon { font-size: 44px; margin-bottom: 12px; }
+  .upload-zone p { font-size: 15px; color: var(--text-dim); }
+  .upload-zone .hint { font-size: 12px; color: #bbb; margin-top: 6px; }
+  .upload-zone input { display: none; }
+
+  /* ===== EMPTY STATE ===== */
+  .empty-state { text-align: center; padding: 80px 20px; }
+  .empty-state .icon { font-size: 64px; margin-bottom: 18px; opacity: 0.25; }
+  .empty-state p { color: var(--text-dim); font-size: 15px; }
+  .empty-state .action-hint { color: var(--primary); font-size: 14px; margin-top: 8px; cursor: pointer; font-weight: 500; }
+
+  /* ===== MODAL ===== */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0.45); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 28px;
+    max-width: 420px; width: 92%;
+    max-height: 82vh; overflow-y: auto;
+    box-shadow: var(--shadow-lg);
+    animation: modalIn .25s ease;
+  }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .modal h3 { color: var(--text-bright); margin-bottom: 18px; font-size: 18px; font-weight: 700; }
+  .modal .btn-row { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+  .modal button {
+    padding: 10px 20px; border-radius: 12px; font-size: 14px; font-weight: 600;
+    cursor: pointer; border: 1.5px solid var(--border);
+    background: var(--surface); color: var(--text);
+    transition: all .18s; font-family: inherit;
+  }
+  .modal button:hover { border-color: #ccc; background: #fafafa; }
+  .modal button.primary {
+    background: var(--primary); border-color: var(--primary); color: #fff;
+  }
+  .modal button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .modal button.danger { color: var(--accent); border-color: var(--accent); }
+  .modal button.danger:hover { background: #fff5f0; }
+
+  .modal .form-group { margin-bottom: 16px; }
+  .modal .form-group label { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .modal .form-group input, .modal .form-group textarea, .modal .form-group select {
+    width: 100%; padding: 10px 14px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: #fafaf7;
+    color: var(--text-bright); font-size: 14px; outline: none;
+    font-family: inherit; transition: border-color .2s;
+  }
+  .modal .form-group input:focus, .modal .form-group textarea:focus {
+    border-color: var(--primary); background: #fff;
+    box-shadow: 0 0 0 3px rgba(2,190,107,0.08);
+  }
+  .modal .form-group textarea { resize: vertical; min-height: 60px; }
+
+  /* ===== PROGRESS ===== */
+  .progress-wrap { margin-bottom: 16px; display: none; }
+  .progress-wrap.show { display: block; }
+  .progress-wrap .label { font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 6px; }
+  .progress-bar { height: 6px; background: var(--border-light); border-radius: 3px; overflow: hidden; }
+  .progress-bar .fill {
+    height: 100%; background: linear-gradient(90deg, #02be6b, #00d4aa);
+    border-radius: 3px; transition: width .4s ease; width: 0%;
+  }
+
+  /* ===== TAB BAR (mobile) ===== */
+  .tab-bar {
+    display: block; position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+    height: var(--tab-h);
+    background: rgba(10,14,20,0.85); backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255,255,255,0.06);
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+  }
+  .tab-bar .tabs { display: flex; height: 100%; max-width: 500px; margin: 0 auto; }
+  .tab-bar .tab {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; cursor: pointer; color: rgba(255,255,255,0.4);
+    font-size: 10px; font-weight: 500; gap: 3px;
+    border: none; background: none; font-family: inherit;
+    transition: color .2s; position: relative;
+  }
+  .tab-bar .tab .tb-icon { font-size: 22px; transition: transform .2s; }
+  .tab-bar .tab.active { color: var(--primary); }
+  .tab-bar .tab.active .tb-icon { transform: scale(1.1); }
+  .tab-bar .tab.active::after {
+    content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 24px; height: 3px; border-radius: 0 0 3px 3px;
+    background: var(--primary);
+  }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+    background: var(--text-bright); color: #fff;
+    padding: 10px 24px; border-radius: 24px;
+    font-size: 13px; font-weight: 600; z-index: 300;
+    opacity: 0; transition: opacity .3s; pointer-events: none;
+    box-shadow: var(--shadow-md);
+  }
+  .toast.show { opacity: 1; }
+
+  /* ===== DETAIL PAGE ===== */
+  .detail-img {
+    width: 100%; border-radius: var(--radius-lg);
+    max-height: 65vh; object-fit: contain;
+    background: #1a1a1a;
+  }
+  .detail-back {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 24px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    color: var(--text); font-size: 14px; font-weight: 500;
+    cursor: pointer; margin-bottom: 16px; font-family: inherit;
+    transition: all .2s; box-shadow: var(--shadow-sm);
+  }
+  .detail-back:hover { border-color: #ccc; box-shadow: var(--shadow-md); }
+  .detail-meta { margin-top: 20px; }
+  .detail-meta .title { font-size: 20px; font-weight: 700; color: var(--text-bright); }
+  .detail-meta .info { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
+  .detail-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .btn-chip {
+    padding: 10px 18px; border-radius: 24px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    border: 1.5px solid var(--border); background: var(--surface);
+    color: var(--text); font-family: inherit;
+    transition: all .2s; box-shadow: var(--shadow-sm);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-chip:hover { border-color: #ccc; box-shadow: var(--shadow-md); }
+  .btn-chip.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-chip.primary:hover { background: var(--primary-hover); box-shadow: 0 4px 16px rgba(2,190,107,0.3); }
+  .btn-chip.danger { color: var(--accent); border-color: #ffd5c5; }
+  .btn-chip.danger:hover { background: #fff5f0; }
+  .tag-pill {
+    display: inline-block; padding: 4px 14px; border-radius: 20px;
+    font-size: 12px; font-weight: 500;
+    background: var(--primary-dim); color: var(--primary);
+  }
+  .detail-nav {
+    display: flex; gap: 8px;
+  }
+  .detail-nav button {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--surface); border: 1.5px solid var(--border);
+    color: var(--text); font-size: 16px; cursor: pointer;
+    box-shadow: var(--shadow-sm); transition: all .2s;
+  }
+  .detail-nav button:hover { border-color: #ccc; box-shadow: var(--shadow-md); }
+  .detail-nav button:disabled { opacity: 0.35; cursor: default; }
+
+  /* ===== ALBUM CARD ===== */
+  .album-card {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius-lg); overflow: hidden; cursor: pointer;
+    transition: all .3s; box-shadow: var(--shadow-sm);
+  }
+  .album-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+  .album-card .cover {
+    aspect-ratio: 4/3; background: #f5f5f0;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .album-card .cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
+  .album-card:hover .cover img { transform: scale(1.05); }
+  .album-card .info { padding: 14px 16px; }
+  .album-card .info .name { font-size: 15px; font-weight: 600; color: var(--text-bright); }
+  .album-card .info .count { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+
+  /* ===== SETTINGS ===== */
+  .settings-grid { display: grid; gap: 10px; margin-bottom: 28px; }
+  .settings-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 18px; background: var(--surface);
+    border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  }
+  .settings-row .label { font-size: 14px; color: var(--text-dim); }
+  .settings-row .value { font-size: 14px; font-weight: 600; color: var(--text-bright); }
+
+  .result-hint { font-size: 13px; color: var(--text-dim); margin-bottom: 16px; font-weight: 500; }
+
+  /* ===== SELECTION MODE ===== */
+  .selection-mode .photo-item { cursor: default; }
+  .photo-item .sel-check {
+    position: absolute; top: 8px; left: 8px; z-index: 3;
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid #fff; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    font-size: 13px; color: #fff; transition: all .2s;
+    pointer-events: none;
+  }
+  .selection-mode .photo-item .sel-check { display: flex; }
+  .photo-item.selected .sel-check {
+    background: var(--primary); border-color: var(--primary);
+  }
+  .photo-item.selected { outline: 3px solid var(--primary); outline-offset: -3px; }
+  .selection-mode .photo-item:hover { z-index: 1; }
+  .selection-mode .photo-item:hover img { transform: scale(1); }
+  .selection-mode .photo-item:hover .overlay { opacity: 0; }
+
+  .selection-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 101;
+    background: rgba(10,14,20,0.92); backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    padding: 10px 16px; display: none;
+    align-items: center; justify-content: space-between;
+    color: #fff;
+  }
+  .selection-bar.show { display: flex; }
+  .selection-bar .sel-count { font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .selection-bar .sel-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .selection-bar .sel-actions button {
+    padding: 8px 16px; border-radius: 20px; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+    transition: all .2s;
+  }
+  .sel-act-delete { background: #e53e3e; color: #fff; }
+  .sel-act-delete:hover { background: #c53030; }
+  .sel-act-share { background: rgba(255,255,255,0.15); color: #fff; }
+  .sel-act-share:hover { background: rgba(255,255,255,0.25); }
+  .sel-act-album { background: var(--primary); color: #fff; }
+  .sel-act-album:hover { background: var(--primary-hover); }
+  .sel-act-all { background: rgba(255,255,255,0.1); color: #fff; }
+  .sel-act-all:hover { background: rgba(255,255,255,0.2); }
+
+  @media (max-width: 768px) {
+    .selection-bar { padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    .selection-bar .sel-actions button { padding: 8px 14px; font-size: 12px; }
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 1200px) { .waterfall { column-count: 3; } .grid-layout { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 768px) {
+    .waterfall { column-count: 2; column-gap: 12px; }
+    .waterfall .photo-item { margin-bottom: 12px; }
+    .grid-layout { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    body { padding-bottom: var(--tab-h); }
+    main { padding: 16px; padding-bottom: calc(var(--tab-h) + 16px); }
+    nav { padding: 0 16px; }
+    nav .logo { font-size: 16px; }
+    .photo-item:hover { transform: none; box-shadow: var(--shadow-sm); }
+    .photo-item:hover img { transform: none; }
+    .photo-item:hover .overlay { opacity: 0; }
+    .hero-search { padding: 24px 0 20px; }
+    .hero-search h1 { font-size: 22px; }
+    .detail-img { border-radius: var(--radius); }
+    .upload-zone { padding: 32px 16px; }
+  }
+  @media (max-width: 480px) {
+    .waterfall { column-count: 2; column-gap: 8px; }
+    .waterfall .photo-item { margin-bottom: 8px; }
+    .grid-layout { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .quick-actions { gap: 6px; }
+    .quick-actions .qa-btn { padding: 7px 14px; font-size: 12px; }
+    nav .btn-icon.upload-btn { padding: 0 14px; font-size: 13px; }
+    .search-box input { padding: 12px 14px; font-size: 14px; }
+    .search-box .s-btn { padding: 8px 16px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-layer" id="bgLayer"></div>
+<div class="bg-frost" id="bgFrost"></div>
+
+<nav>
+  <div class="logo" onclick="router.nav('')">
+    <div class="logo-icon">&#128247;</div>
+    SmartAlbum
+  </div>
+  <div class="nav-actions">
+    <button class="btn-icon" id="btnSearch" title="搜索">&#128269;</button>
+    <button class="btn-icon upload-btn" id="btnUpload">&#43; 上传</button>
+  </div>
+</nav>
+
+<main id="main"></main>
+
+<div class="tab-bar" id="tabBar">
+  <div class="tabs">
+    <button class="tab active" data-route="">      <span class="tb-icon">&#127968;</span>首页</button>
+    <button class="tab" data-route="category">     <span class="tb-icon">&#128451;</span>分类</button>
+    <button class="tab" data-route="search">       <span class="tb-icon">&#128269;</span>搜索</button>
+    <button class="tab" data-route="favorites">    <span class="tb-icon">&#11088;</span>收藏</button>
+    <button class="tab" data-route="albums">       <span class="tb-icon">&#128193;</span>相册</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<input type="file" id="hiddenFileInput" accept="image/*,video/*" multiple style="display:none">
+<input type="file" id="bgFileInput" accept="image/*" style="display:none">
+
+<div class="selection-bar" id="selectionBar">
+  <span class="sel-count" id="selCount">已选 0 张</span>
+  <div class="sel-actions">
+    <button class="sel-act-all" id="btnSelAll">全选</button>
+    <button class="sel-act-album" id="btnSelAlbum">&#128193; 添加到相册</button>
+    <button class="sel-act-share" id="btnSelShare">&#128279; 分享</button>
+    <button class="sel-act-delete" id="btnSelDelete">&#128465; 删除</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  INDEXEDDB
+// ============================================================
+const DB_NAME = 'SmartAlbumDB';
+const DB_VER = 1;
+let db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('photos')) {
+        const ps = d.createObjectStore('photos', { keyPath: 'id' });
+        ps.createIndex('date', 'date', { unique: false });
+        ps.createIndex('type', 'type', { unique: false });
+        ps.createIndex('favorite', 'favorite', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('albums')) {
+        const as = d.createObjectStore('albums', { keyPath: 'id' });
+        as.createIndex('name', 'name', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('settings')) {
+        d.createObjectStore('settings', { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbPut(storeName, data) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.put(data);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function dbGetAll(storeName) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbGet(storeName, id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.get(id);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbDelete(storeName, id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ============================================================
+//  ROUTER
+// ============================================================
+const router = {
+  current: '',
+  nav(route) {
+    this.current = route;
+    location.hash = route ? '#/' + route : '#';
+    this._render();
+  },
+  _render() {
+    const route = this.current;
+    const main = document.getElementById('main');
+    main.innerHTML = '';
+
+    if (route === '')           View.home(main);
+    else if (route === 'category')  View.category(main);
+    else if (route === 'search')    View.search(main);
+    else if (route === 'favorites') View.favorites(main);
+    else if (route === 'albums')    View.albums(main);
+    else if (route === 'settings')  View.settings(main);
+    else if (route.startsWith('photo/')) View.detail(main, route.split('photo/')[1]);
+    else if (route.startsWith('edit/'))  View.edit(main, route.split('edit/')[1]);
+    else if (route.startsWith('album/')) View.albumView(main, route.split('album/')[1]);
+    else View.home(main);
+
+    // auto-exit selection mode when leaving grid views
+    const gridRoutes = ['', 'category', 'search', 'favorites'];
+    const isGridView = gridRoutes.includes(route) || route.startsWith('album/');
+    if (selectionMode && !isGridView) exitSelection();
+
+    // sync selection state after render
+    if (selectionMode) {
+      requestAnimationFrame(() => {
+        document.querySelectorAll('.photo-item[data-pid]').forEach(el => {
+          const pid = el.dataset.pid;
+          if (selectedSet.has(pid)) {
+            el.classList.add('selected');
+            const chk = el.querySelector('.sel-check');
+            if (chk) chk.innerHTML = '&#10003;';
+          }
+        });
+        updateSelUI();
+      });
+    }
+
+    // update tab bar
+    document.querySelectorAll('.tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.route === (route || ''));
+    });
+    window.scrollTo(0, 0);
+  }
+};
+
+// ============================================================
+//  STATE
+// ============================================================
+let layoutMode = 'waterfall'; // 'waterfall' | 'grid'
+let allPhotos = [];
+let albums = [];
+
+async function refreshPhotos() {
+  allPhotos = await dbGetAll('photos');
+  allPhotos.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}
+async function refreshAlbums() {
+  albums = await dbGetAll('albums');
+}
+
+// ============================================================
+//  BATCH SELECTION
+// ============================================================
+let selectionMode = false;
+const selectedSet = new Set();
+
+function enterSelection() {
+  selectionMode = true;
+  selectedSet.clear();
+  document.body.classList.add('selection-mode');
+  document.getElementById('selectionBar').classList.add('show');
+  document.getElementById('tabBar').style.display = 'none';
+  updateSelUI();
+  router._render();
+}
+
+function exitSelection() {
+  selectionMode = false;
+  selectedSet.clear();
+  document.body.classList.remove('selection-mode');
+  document.getElementById('selectionBar').classList.remove('show');
+  document.getElementById('tabBar').style.display = '';
+  router._render();
+}
+
+function togglePhotoSelect(id) {
+  if (selectedSet.has(id)) selectedSet.delete(id);
+  else selectedSet.add(id);
+  updateSelUI();
+  // update checkbox DOM
+  const el = document.querySelector(`.photo-item[data-pid="${id}"]`);
+  if (el) {
+    el.classList.toggle('selected', selectedSet.has(id));
+    const chk = el.querySelector('.sel-check');
+    if (chk) chk.innerHTML = selectedSet.has(id) ? '&#10003;' : '';
+  }
+}
+
+function toggleSelectAll(photos) {
+  const allSelected = photos.every(p => selectedSet.has(p.id));
+  if (allSelected) {
+    photos.forEach(p => selectedSet.delete(p.id));
+  } else {
+    photos.forEach(p => selectedSet.add(p.id));
+  }
+  updateSelUI();
+  router._render();
+}
+
+function updateSelUI() {
+  const count = selectedSet.size;
+  document.getElementById('selCount').textContent = '已选 ' + count + ' 张';
+  document.getElementById('btnSelAll').textContent =
+    count > 0 && document.querySelectorAll('.photo-item').length === count ? '取消全选' : '全选';
+}
+
+async function batchDelete() {
+  if (selectedSet.size === 0) return;
+  showModal(`
+    <h3>确认删除</h3>
+    <p style="margin:16px 0;color:var(--text-dim)">确定要删除选中的 ${selectedSet.size} 张照片吗？此操作不可恢复。</p>
+    <div class="btn-row">
+      <button onclick="hideModal()">取消</button>
+      <button class="danger" id="btnConfirmDelete">确认删除</button>
+    </div>
+  `);
+  requestAnimationFrame(() => {
+    document.getElementById('btnConfirmDelete').addEventListener('click', async () => {
+      hideModal();
+      for (const id of selectedSet) { await dbDelete('photos', id); }
+      await refreshPhotos();
+      exitSelection();
+      toast('已删除');
+    });
+  });
+}
+
+async function batchAddToAlbum() {
+  if (selectedSet.size === 0) return;
+  if (albums.length === 0) {
+    toast('请先创建相册');
+    return;
+  }
+  let html = '<h3>添加到相册</h3><p style="margin:8px 0 16px;color:var(--text-dim)">选择目标相册（可多选）</p>';
+  albums.forEach(a => {
+    html += `<label style="display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer;border-bottom:1px solid var(--border)">
+      <input type="checkbox" value="${a.id}" class="album-target"> <span>${esc(a.name)}</span> <span style="color:var(--text-dim);font-size:12px">${(a.photoIds||[]).length} 张</span>
+    </label>`;
+  });
+  html += '<div class="btn-row" style="margin-top:16px"><button onclick="hideModal()">取消</button><button class="primary" id="btnConfirmAddToAlbum">添加</button></div>';
+  showModal(html);
+  requestAnimationFrame(() => {
+    document.getElementById('btnConfirmAddToAlbum').addEventListener('click', async () => {
+      const checks = document.querySelectorAll('.album-target:checked');
+      if (checks.length === 0) { toast('请选择相册'); return; }
+      for (const cb of checks) {
+        const album = albums.find(a => a.id === cb.value);
+        if (!album) continue;
+        const existing = new Set(album.photoIds || []);
+        for (const pid of selectedSet) existing.add(pid);
+        album.photoIds = [...existing];
+        await dbPut('albums', album);
+      }
+      await refreshAlbums();
+      hideModal();
+      exitSelection();
+      toast('已添加到 ' + checks.length + ' 个相册');
+    });
+  });
+}
+
+function batchShare() {
+  if (selectedSet.size === 0) return;
+  const photos = allPhotos.filter(p => selectedSet.has(p.id));
+  if (navigator.share && navigator.canShare) {
+    const files = photos.map(p => {
+      const arr = dataURLToBytes(p.data);
+      const ext = p.type === 'video' ? 'mp4' : 'jpg';
+      return new File([arr], (p.filename || p.id) + '.' + ext, { type: p.type === 'video' ? 'video/mp4' : 'image/jpeg' });
+    });
+    if (navigator.canShare({ files })) {
+      navigator.share({ files }).catch(() => {});
+      return;
+    }
+  }
+  // fallback: copy a summary
+  const summary = photos.map(p => `${p.filename||'未命名'} — ${niceDate(p.date)}`).join('\n');
+  navigator.clipboard.writeText(summary).then(() => toast('已复制照片列表到剪贴板')).catch(() => toast('分享失败'));
+}
+
+function dataURLToBytes(dataURL) {
+  const parts = dataURL.split(',');
+  const mime = parts[0].match(/:(.*?);/)[1];
+  const bstr = atob(parts[1]);
+  const n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  for (let i = 0; i < n; i++) u8arr[i] = bstr.charCodeAt(i);
+  return u8arr;
+}
+
+// ============================================================
+//  BACKGROUND
+// ============================================================
+function applyBg(dataUrl) {
+  document.getElementById('bgLayer').style.backgroundImage = `url(${dataUrl})`;
+  document.body.classList.add('has-bg');
+  localStorage.setItem('bgImage', dataUrl);
+  updateBgIndicator();
+}
+
+function clearBg() {
+  document.getElementById('bgLayer').style.backgroundImage = '';
+  document.body.classList.remove('has-bg');
+  localStorage.removeItem('bgImage');
+  updateBgIndicator();
+}
+
+function updateBgIndicator() {
+  const hasBg = !!localStorage.getItem('bgImage');
+  document.querySelectorAll('.tb-bg-btn').forEach(b => {
+    b.classList.toggle('has-bg-indicator', hasBg);
+  });
+}
+
+function showBgPicker() {
+  let html = '<h3>选择背景图片</h3>';
+  html += '<div class="btn-row" style="margin-bottom:12px;">';
+  html += '<button id="bgPickUpload" style="font-size:13px;">📁 上传背景图</button>';
+  html += '<button id="bgPickDefault" style="font-size:13px;">🔄 恢复默认</button>';
+  html += '</div>';
+  const photos = allPhotos.filter(p => !p.hidden && p.type === 'image').slice(0, 30);
+  if (photos.length > 0) {
+    html += '<p style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">从相册中选择：</p>';
+    html += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:240px;overflow-y:auto;">';
+    photos.forEach(p => {
+      html += `<div style="cursor:pointer;border-radius:8px;overflow:hidden;border:2px solid transparent;" data-bg-url="${esc(p.data)}" class="bg-pick-item"><img src="${p.thumbnail||p.data}" style="width:100%;aspect-ratio:1;object-fit:cover;display:block;"></div>`;
+    });
+    html += '</div>';
+  }
+  html += '<div class="btn-row"><button onclick="hideModal()">关闭</button></div>';
+  showModal(html);
+
+  requestAnimationFrame(() => {
+    document.getElementById('bgPickDefault').addEventListener('click', () => {
+      clearBg();
+      hideModal();
+      toast('已恢复默认背景');
+    });
+    document.getElementById('bgPickUpload').addEventListener('click', () => {
+      hideModal();
+      document.getElementById('bgFileInput').click();
+    });
+    document.querySelectorAll('.bg-pick-item').forEach(el => {
+      el.addEventListener('click', () => {
+        applyBg(el.dataset.bgUrl);
+        hideModal();
+        toast('背景已更新');
+      });
+      el.addEventListener('mouseenter', function() { this.style.borderColor = 'var(--primary)'; });
+      el.addEventListener('mouseleave', function() { this.style.borderColor = 'transparent'; });
+    });
+  });
+}
+
+// init background on load
+function initBg() {
+  const saved = localStorage.getItem('bgImage');
+  if (saved) applyBg(saved);
+
+  document.getElementById('bgFileInput').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { applyBg(reader.result); toast('背景已更新'); };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
+}
+
+// ============================================================
+//  UPLOAD
+// ============================================================
+function genId() { return 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8); }
+
+async function processFiles(files) {
+  showProgress(true, files.length);
+  let processed = 0;
+  for (const file of files) {
+    const dataUrl = await readFileAsDataURL(file);
+    const thumb = await createThumbnail(dataUrl, 400);
+    const photo = {
+      id: genId(),
+      data: dataUrl,
+      thumbnail: thumb,
+      filename: file.name,
+      type: file.type.startsWith('video/') ? 'video' : 'image',
+      date: new Date().toISOString().slice(0, 10),
+      location: '',
+      tags: [],
+      favorite: false,
+      hidden: false,
+      ocrText: '',
+      faces: [],
+      scene: '',
+      albumIds: [],
+      width: 0,
+      height: 0,
+      size: file.size
+    };
+    // try reading EXIF date
+    try { const exifDate = await readExifDate(file); if(exifDate) photo.date = exifDate; } catch(e){}
+    await dbPut('photos', photo);
+    processed++;
+    updateProgress(processed, files.length);
+  }
+  showProgress(false);
+  await refreshPhotos();
+  router._render();
+  toast('成功导入 ' + files.length + ' 个文件');
+}
+
+function readFileAsDataURL(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+function createThumbnail(dataUrl, maxW) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const ratio = Math.min(1, maxW / img.width);
+      canvas.width = img.width * ratio;
+      canvas.height = img.height * ratio;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.7));
+    };
+    img.src = dataUrl;
+  });
+}
+
+function readExifDate(file) {
+  return new Promise((resolve) => {
+    if (typeof EXIF === 'undefined') { resolve(null); return; }
+    EXIF.getData(file, function() {
+      const d = EXIF.getTag(this, 'DateTimeOriginal');
+      if (d) resolve(d.replace(/^(\d{4}):(\d{2}):(\d{2}).*/, '$1-$2-$3'));
+      else resolve(null);
+    });
+  });
+}
+
+// ============================================================
+//  PROGRESS / TOAST
+// ============================================================
+let _progressTotal = 0;
+function showProgress(show, total) {
+  const el = document.getElementById('progressWrap');
+  if (!el) return;
+  _progressTotal = total || 0;
+  el.style.display = show ? 'block' : 'none';
+  if (show) {
+    document.getElementById('progressFill').style.width = '0%';
+    document.getElementById('progressLabel').textContent = '准备导入...';
+  }
+}
+function updateProgress(done) {
+  const pct = _progressTotal ? Math.round(done / _progressTotal * 100) : 0;
+  const fill = document.getElementById('progressFill');
+  const label = document.getElementById('progressLabel');
+  if (fill) fill.style.width = pct + '%';
+  if (label) label.textContent = `导入中: ${done} / ${_progressTotal} 个文件`;
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ============================================================
+//  HELPERS
+// ============================================================
+function esc(s) {
+  const map = { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' };
+  return String(s).replace(/[&<>"']/g, c => map[c]);
+}
+
+function niceDate(d) { return d || '未知日期'; }
+
+function showModal(html) {
+  document.getElementById('modalBox').innerHTML = html;
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function hideModal() {
+  document.getElementById('modalBackdrop').classList.remove('open');
+}
+
+// ============================================================
+//  VIEWS
+// ============================================================
+const View = {
+  // ---- HOME ----
+  home(container) {
+    // hero search
+    if (allPhotos.length > 0) {
+      const hero = document.createElement('div');
+      hero.className = 'hero-search';
+      hero.innerHTML = `
+        <h1>发现你的精彩瞬间</h1>
+        <p class="sub">共 ${allPhotos.filter(p=>!p.hidden).length} 张照片，承载你的每一个故事</p>
+        <div class="search-box">
+          <input type="text" placeholder="搜索照片、人物、地点..." id="heroSearchInput">
+          <button class="s-btn">&#128269; 搜索</button>
+        </div>
+      `;
+      container.appendChild(hero);
+      requestAnimationFrame(() => {
+        const inp = document.getElementById('heroSearchInput');
+        const btn = hero.querySelector('.s-btn');
+        const doSearch = () => { const q = inp.value.trim(); if(q){ router.nav('search'); setTimeout(()=>{ const si=document.getElementById('searchInput2'); if(si){ si.value=q; si.dispatchEvent(new Event('input')); } },100); } };
+        inp.addEventListener('keydown', e => { if(e.key==='Enter') doSearch(); });
+        btn.addEventListener('click', doSearch);
+      });
+    }
+
+    // upload zone
+    const uploadZone = document.createElement('div');
+    uploadZone.className = 'upload-zone';
+    uploadZone.innerHTML = '<div class="icon">&#128228;</div><p>拖拽多张图片到此处，或点击批量上传</p><div class="hint">支持 JPG / PNG / GIF / WebP / 视频，可一次性选择多个文件</div>';
+    uploadZone.addEventListener('click', () => document.getElementById('hiddenFileInput').click());
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+    uploadZone.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) processFiles(e.dataTransfer.files);
+    });
+    container.appendChild(uploadZone);
+
+    // progress
+    const prog = document.createElement('div');
+    prog.className = 'progress-wrap';
+    prog.id = 'progressWrap';
+    prog.innerHTML = '<div class="label" id="progressLabel">导入中...</div><div class="progress-bar"><div class="fill" id="progressFill"></div></div>';
+    container.appendChild(prog);
+
+    // quick actions
+    const qa = document.createElement('div');
+    qa.className = 'quick-actions';
+    const today = new Date().toISOString().slice(0, 10);
+    qa.innerHTML = `
+      <button class="qa-btn accent" data-qa="recent">&#127880; 最新上传</button>
+      <button class="qa-btn" data-qa="favorites">&#11088; 精选收藏</button>
+      <button class="qa-btn" data-qa="newAlbum" style="border-color:var(--primary);color:var(--primary);">&#43; 新建相册</button>
+      <button class="qa-btn" data-qa="today">&#128197; 今日</button>
+    `;
+    qa.addEventListener('click', e => {
+      const btn = e.target.closest('[data-qa]');
+      if (!btn) return;
+      if (btn.dataset.qa === 'recent') { router.nav('category'); }
+      else if (btn.dataset.qa === 'favorites') router.nav('favorites');
+      else if (btn.dataset.qa === 'newAlbum') {
+        showModal(`
+          <h3>新建相册</h3>
+          <div class="form-group"><label>相册名称</label><input id="newAlbumName" placeholder="输入名称..."></div>
+          <div class="btn-row">
+            <button onclick="hideModal()">取消</button>
+            <button class="primary" id="btnCreateAlbum">创建</button>
+          </div>
+        `);
+        requestAnimationFrame(() => {
+          document.getElementById('btnCreateAlbum').addEventListener('click', async () => {
+            const name = document.getElementById('newAlbumName').value.trim();
+            if (!name) return;
+            const album = { id: 'a_'+Date.now(), name, cover: null, photoIds: [], type: 'manual', createdAt: new Date().toISOString() };
+            await dbPut('albums', album);
+            await refreshAlbums();
+            hideModal();
+            toast('相册已创建');
+          });
+        });
+      }
+      else if (btn.dataset.qa === 'today') { router.nav('category'); }
+    });
+    container.appendChild(qa);
+
+    // toolbar
+    const tb = document.createElement('div');
+    tb.className = 'toolbar';
+    tb.innerHTML = `
+      <span class="count">共 ${allPhotos.length} 张</span>
+      <div class="tb-actions">
+        <button class="tb-bg-btn ${localStorage.getItem('bgImage')?'has-bg-indicator':''}" id="tbBgBtn">背景</button>
+        <button class="tb-sel-btn" id="tbSelBtn">${selectionMode ? '&#10005; 取消' : '选择'}</button>
+        <div class="layout-toggle">
+          <button data-layout="waterfall" class="${layoutMode==='waterfall'?'active':''}">&#9641;</button>
+          <button data-layout="grid" class="${layoutMode==='grid'?'active':''}">&#9640;</button>
+        </div>
+      </div>
+    `;
+    tb.querySelector('#tbSelBtn').addEventListener('click', () => {
+      if (selectionMode) exitSelection(); else enterSelection();
+    });
+    tb.querySelector('#tbBgBtn').addEventListener('click', showBgPicker);
+    tb.querySelector('.layout-toggle').addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      layoutMode = btn.dataset.layout;
+      router._render();
+    });
+    container.appendChild(tb);
+
+    // photos
+    if (allPhotos.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = '<div class="icon">&#128247;</div><p>还没有照片，上传你的第一张照片吧</p>';
+      container.appendChild(empty);
+    } else {
+      const grid = document.createElement('div');
+      grid.className = layoutMode === 'waterfall' ? 'waterfall' : 'grid-layout';
+      const visible = allPhotos.filter(p => !p.hidden);
+      visible.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'photo-item';
+        item.dataset.pid = p.id;
+        item.innerHTML = `
+          <div class="sel-check"></div>
+          <img src="${p.thumbnail || p.data}" alt="${esc(p.filename||'')}" loading="lazy">
+          <div class="overlay">
+            ${p.location ? `<div class="loc">&#128205; ${esc(p.location)}</div>` : ''}
+            <div class="date">${niceDate(p.date)}</div>
+          </div>
+          ${p.favorite ? '<div class="fav-badge">&#11088;</div>' : ''}
+        `;
+        item.addEventListener('click', () => {
+          if (selectionMode) { togglePhotoSelect(p.id); return; }
+          router.nav('photo/' + p.id);
+        });
+        grid.appendChild(item);
+      });
+      container.appendChild(grid);
+    }
+  },
+
+  // ---- CATEGORY ----
+  category(container) {
+    // gather filter options from photos
+    const years = [...new Set(allPhotos.map(p => (p.date||'').slice(0,4)))].filter(Boolean).sort().reverse();
+    const types = [...new Set(allPhotos.map(p => p.type))].filter(Boolean);
+    const locations = [...new Set(allPhotos.map(p => p.location).filter(Boolean))];
+
+    let catFilter = 'all'; // 'all' | year | type | location string
+    let catValue = '';
+    const photos = allPhotos.filter(p => !p.hidden);
+    const filtered = () => {
+      if (catFilter === 'all') return photos;
+      if (catFilter === 'year') return photos.filter(p => (p.date||'').startsWith(catValue));
+      if (catFilter === 'type') return photos.filter(p => p.type === catValue);
+      if (catFilter === 'location') return photos.filter(p => p.location === catValue);
+      if (catFilter === 'today') {
+        const t = new Date().toISOString().slice(0,10);
+        return photos.filter(p => (p.date||'').slice(0,10) === t);
+      }
+      return photos;
+    };
+
+    const render = () => {
+      container.innerHTML = '';
+      // filter chips
+      const chips = document.createElement('div');
+      chips.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;';
+      chips.innerHTML = `
+        <button class="qa-btn ${catFilter==='all'?'accent':''}" data-cat="all">全部</button>
+        <button class="qa-btn ${catFilter==='today'?'accent':''}" data-cat="today">今天</button>
+        ${years.map(y => `<button class="qa-btn ${catFilter==='year'&&catValue===y?'accent':''}" data-cat="year" data-val="${y}">${y}年</button>`).join('')}
+        <span style="color:var(--text-dim);margin:0 4px;line-height:32px;">|</span>
+        ${types.map(t => `<button class="qa-btn ${catFilter==='type'&&catValue===t?'accent':''}" data-cat="type" data-val="${t}">${t}</button>`).join('')}
+        ${locations.map(l => `<button class="qa-btn ${catFilter==='location'&&catValue===l?'accent':''}" data-cat="location" data-val="${esc(l)}">&#128205;${esc(l)}</button>`).join('')}
+      `;
+      chips.addEventListener('click', e => {
+        const btn = e.target.closest('[data-cat]');
+        if (!btn) return;
+        catFilter = btn.dataset.cat;
+        catValue = btn.dataset.val || '';
+        render();
+      });
+      container.appendChild(chips);
+
+      // toolbar
+      const tb = document.createElement('div');
+      tb.className = 'toolbar';
+      tb.style.cssText = 'margin-top:12px;';
+      tb.innerHTML = `
+        <span class="count">找到 ${filtered().length} 张</span>
+        <div class="tb-actions">
+          <button class="tb-bg-btn ${localStorage.getItem('bgImage')?'has-bg-indicator':''}" id="tbBgBtn">背景</button>
+        <button class="tb-sel-btn" id="tbSelBtn">${selectionMode ? '&#10005; 取消' : '选择'}</button>
+          <div class="layout-toggle">
+            <button data-layout="waterfall" class="${layoutMode==='waterfall'?'active':''}">&#9641;</button>
+            <button data-layout="grid" class="${layoutMode==='grid'?'active':''}">&#9640;</button>
+          </div>
+        </div>
+      `;
+      tb.querySelector('#tbSelBtn').addEventListener('click', () => {
+        if (selectionMode) exitSelection(); else enterSelection();
+      });
+      tb.querySelector('#tbBgBtn').addEventListener('click', showBgPicker);
+      tb.querySelector('.layout-toggle').addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        layoutMode = btn.dataset.layout;
+        render();
+      });
+      container.appendChild(tb);
+
+      // grid
+      if (filtered().length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="icon">&#128451;</div><p>该分类下没有照片</p>';
+        container.appendChild(empty);
+      } else {
+        const grid = document.createElement('div');
+        grid.className = layoutMode === 'waterfall' ? 'waterfall' : 'grid-layout';
+        filtered().forEach(p => {
+          const item = document.createElement('div');
+          item.className = 'photo-item';
+          item.dataset.pid = p.id;
+          item.innerHTML = `<div class="sel-check"></div><img src="${p.thumbnail||p.data}" alt="${esc(p.filename||'')}" loading="lazy">`;
+          item.addEventListener('click', () => {
+            if (selectionMode) { togglePhotoSelect(p.id); return; }
+            router.nav('photo/'+p.id);
+          });
+          grid.appendChild(item);
+        });
+        container.appendChild(grid);
+      }
+    };
+    render();
+  },
+
+  // ---- SEARCH ----
+  search(container) {
+    const history = JSON.parse(localStorage.getItem('searchHistory')||'[]');
+    let q = '';
+
+    const render = () => {
+      container.innerHTML = '';
+      // search input
+      const inpWrap = document.createElement('div');
+      inpWrap.style.cssText = 'position:relative;margin-bottom:16px;';
+      inpWrap.innerHTML = `
+        <input type="text" placeholder="搜索照片、地点、标签..." value="${esc(q)}"
+          style="width:100%;padding:10px 44px 10px 16px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text-bright);font-size:15px;outline:none;" id="searchInput2">
+        <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text-dim);cursor:pointer;font-size:16px;" id="clearSearch">&times;</span>
+      `;
+      container.appendChild(inpWrap);
+
+      // history
+      if (!q && history.length > 0) {
+        const histDiv = document.createElement('div');
+        histDiv.style.cssText = 'margin-bottom:16px;';
+        histDiv.innerHTML = '<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">历史搜索</div>';
+        const histTags = document.createElement('div');
+        histTags.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+        history.slice(0, 8).forEach(h => {
+          const tag = document.createElement('span');
+          tag.style.cssText = 'font-size:12px;padding:4px 12px;border-radius:14px;border:1px solid var(--border);color:var(--text-dim);cursor:pointer;';
+          tag.textContent = h;
+          tag.addEventListener('click', () => { q = h; render(); });
+          histTags.appendChild(tag);
+        });
+        histDiv.appendChild(histTags);
+        container.appendChild(histDiv);
+      }
+
+      // results
+      if (!q) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="icon">&#128269;</div><p>输入关键词搜索文件名、地点、标签</p>';
+        container.appendChild(empty);
+        return;
+      }
+
+      const ql = q.toLowerCase();
+      const results = allPhotos.filter(p => !p.hidden && (
+        (p.filename||'').toLowerCase().includes(ql) ||
+        (p.location||'').toLowerCase().includes(ql) ||
+        (p.tags||[]).some(t => t.toLowerCase().includes(ql)) ||
+        (p.scene||'').toLowerCase().includes(ql) ||
+        (p.ocrText||'').toLowerCase().includes(ql)
+      ));
+
+      // toolbar
+      const tb = document.createElement('div');
+      tb.className = 'toolbar';
+      tb.style.cssText = 'margin-top:12px;';
+      tb.innerHTML = `
+        <span class="count">找到 ${results.length} 张</span>
+        <div class="tb-actions">
+          <button class="tb-bg-btn ${localStorage.getItem('bgImage')?'has-bg-indicator':''}" id="tbBgBtn">背景</button>
+        <button class="tb-sel-btn" id="tbSelBtn">${selectionMode ? '&#10005; 取消' : '选择'}</button>
+          <div class="layout-toggle">
+            <button data-layout="waterfall" class="${layoutMode==='waterfall'?'active':''}">&#9641;</button>
+            <button data-layout="grid" class="${layoutMode==='grid'?'active':''}">&#9640;</button>
+          </div>
+        </div>
+      `;
+      tb.querySelector('#tbSelBtn').addEventListener('click', () => {
+        if (selectionMode) exitSelection(); else enterSelection();
+      });
+      tb.querySelector('#tbBgBtn').addEventListener('click', showBgPicker);
+      tb.querySelector('.layout-toggle').addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        layoutMode = btn.dataset.layout;
+        render();
+      });
+      container.appendChild(tb);
+
+      if (results.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="icon">&#128269;</div><p>没有匹配的照片</p>';
+        container.appendChild(empty);
+      } else {
+        const grid = document.createElement('div');
+        grid.className = layoutMode === 'waterfall' ? 'waterfall' : 'grid-layout';
+        results.forEach(p => {
+          const item = document.createElement('div');
+          item.className = 'photo-item';
+          item.dataset.pid = p.id;
+          item.innerHTML = `<div class="sel-check"></div><img src="${p.thumbnail||p.data}" alt="${esc(p.filename||'')}" loading="lazy">`;
+          item.addEventListener('click', () => {
+            if (selectionMode) { togglePhotoSelect(p.id); return; }
+            router.nav('photo/'+p.id);
+          });
+          grid.appendChild(item);
+        });
+        container.appendChild(grid);
+      }
+    };
+
+    render();
+
+    // deferred event binding
+    requestAnimationFrame(() => {
+      const inp = container.querySelector('#searchInput2');
+      const cls = container.querySelector('#clearSearch');
+      if (inp) {
+        inp.focus();
+        inp.addEventListener('input', () => {
+          q = inp.value.trim();
+          render();
+        });
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && q) {
+            const h = JSON.parse(localStorage.getItem('searchHistory')||'[]');
+            const nh = [q, ...h.filter(x => x!==q)].slice(0, 20);
+            localStorage.setItem('searchHistory', JSON.stringify(nh));
+          }
+        });
+      }
+      if (cls) cls.addEventListener('click', () => { q = ''; render(); });
+    });
+  },
+
+  // ---- FAVORITES ----
+  favorites(container) {
+    const favs = allPhotos.filter(p => p.favorite && !p.hidden);
+    if (favs.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="icon">&#11088;</div><p>还没有收藏的照片</p></div>';
+      return;
+    }
+    // toolbar
+    const tb = document.createElement('div');
+    tb.className = 'toolbar';
+    tb.innerHTML = `
+      <span class="count">${favs.length} 张收藏</span>
+      <div class="tb-actions">
+        <button class="tb-bg-btn ${localStorage.getItem('bgImage')?'has-bg-indicator':''}" id="tbBgBtn">背景</button>
+        <button class="tb-sel-btn" id="tbSelBtn">${selectionMode ? '&#10005; 取消' : '选择'}</button>
+        <div class="layout-toggle">
+          <button data-layout="waterfall" class="${layoutMode==='waterfall'?'active':''}">&#9641;</button>
+          <button data-layout="grid" class="${layoutMode==='grid'?'active':''}">&#9640;</button>
+        </div>
+      </div>
+    `;
+    tb.querySelector('#tbSelBtn').addEventListener('click', () => {
+      if (selectionMode) exitSelection(); else enterSelection();
+    });
+    tb.querySelector('#tbBgBtn').addEventListener('click', showBgPicker);
+    tb.querySelector('.layout-toggle').addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      layoutMode = btn.dataset.layout;
+      router._render();
+    });
+    container.appendChild(tb);
+
+    const grid = document.createElement('div');
+    grid.className = layoutMode === 'waterfall' ? 'waterfall' : 'grid-layout';
+    favs.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'photo-item';
+      item.dataset.pid = p.id;
+      item.innerHTML = `<div class="sel-check"></div><img src="${p.thumbnail || p.data}" alt="${esc(p.filename||'')}" loading="lazy"><div class="fav-badge">&#11088;</div>`;
+      item.addEventListener('click', () => {
+        if (selectionMode) { togglePhotoSelect(p.id); return; }
+        router.nav('photo/' + p.id);
+      });
+      grid.appendChild(item);
+    });
+    container.appendChild(grid);
+  },
+
+  // ---- ALBUMS ----
+  albums(container) {
+    const render = () => {
+      container.innerHTML = '';
+      if (albums.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<div class="icon">&#128193;</div><p>还没有相册</p><p class="action-hint">&#43; 点击这里创建第一个相册</p>';
+        empty.style.cursor = 'pointer';
+        empty.addEventListener('click', () => btn.click());
+        container.appendChild(empty);
+      } else {
+        const grid = document.createElement('div');
+        grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;';
+        albums.forEach(a => {
+          const card = document.createElement('div');
+          card.className = 'album-card';
+          card.addEventListener('click', () => router.nav('album/'+a.id));
+          const coverPhoto = allPhotos.find(p => p.id === a.cover);
+          card.innerHTML = `
+            <div class="cover">
+              ${coverPhoto ? `<img src="${coverPhoto.thumbnail||coverPhoto.data}">` : '<span style="font-size:36px;opacity:0.2;">&#128193;</span>'}
+            </div>
+            <div class="info">
+              <div class="name">${esc(a.name)}</div>
+              <div class="count">${(a.photoIds||[]).length} 张照片</div>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+        container.appendChild(grid);
+      }
+
+      // create button — always visible
+      const btnWrap = document.createElement('div');
+      btnWrap.style.cssText = 'text-align:center;margin-top:28px;';
+      const btn = document.createElement('button');
+      btn.className = 'btn-chip primary';
+      btn.style.cssText = 'font-size:16px;padding:14px 40px;';
+      btn.innerHTML = '&#43; 新建相册';
+      btn.addEventListener('click', () => {
+        showModal(`
+          <h3>新建相册</h3>
+          <div class="form-group"><label>相册名称</label><input id="newAlbumName" placeholder="输入名称..."></div>
+          <div class="btn-row">
+            <button onclick="hideModal()">取消</button>
+            <button class="primary" id="btnCreateAlbum">创建</button>
+          </div>
+        `);
+        requestAnimationFrame(() => {
+          document.getElementById('btnCreateAlbum').addEventListener('click', async () => {
+            const name = document.getElementById('newAlbumName').value.trim();
+            if (!name) return;
+            const album = { id: 'a_'+Date.now(), name, cover: null, photoIds: [], type: 'manual', createdAt: new Date().toISOString() };
+            await dbPut('albums', album);
+            await refreshAlbums();
+            hideModal();
+            render();
+            toast('相册已创建');
+          });
+        });
+      });
+      btnWrap.appendChild(btn);
+      container.appendChild(btnWrap);
+    };
+    render();
+  },
+
+  // ---- DETAIL ----
+  async detail(container, photoId) {
+    const photo = await dbGet('photos', photoId);
+    if (!photo) { container.innerHTML = '<div class="empty-state"><p>照片不存在</p></div>'; return; }
+    const allVisible = allPhotos.filter(p => !p.hidden);
+    const idx = allVisible.findIndex(p => p.id === photoId);
+
+    container.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <button class="detail-back">&#8592; 返回</button>
+        <div class="detail-nav">
+          <button class="nav-photo" data-dir="prev" ${idx<=0?'disabled':''}>&#8592;</button>
+          <button class="nav-photo" data-dir="next" ${idx>=allVisible.length-1?'disabled':''}>&#8594;</button>
+        </div>
+      </div>
+      <img src="${photo.data}" class="detail-img" alt="">
+      <div class="detail-meta">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+          <div style="flex:1;min-width:200px;">
+            <div class="title">${esc(photo.filename||'未命名')}</div>
+            <div class="info">${niceDate(photo.date)}${photo.location?' · '+esc(photo.location):''}</div>
+            <div class="info">${photo.width||0}x${photo.height||0} · ${photo.size ? (photo.size/1024).toFixed(0)+'KB' : ''} · ${photo.type}</div>
+            ${photo.scene ? `<div class="info" style="color:var(--primary);">AI 场景: ${esc(photo.scene)}</div>` : ''}
+            ${photo.ocrText ? `<div class="info" style="color:var(--primary);">OCR: ${esc(photo.ocrText.slice(0,100))}</div>` : ''}
+            ${photo.faces && photo.faces.length > 0 ? `<div class="info" style="color:var(--primary);">检测到 ${photo.faces.length} 个人脸</div>` : ''}
+          </div>
+          <div class="detail-actions">
+            <button id="btnFav" class="btn-chip" style="${photo.favorite?'background:var(--accent);color:#fff;border-color:var(--accent);':''}">${photo.favorite?'&#11088; 已收藏':'&#9734; 收藏'}</button>
+            <button id="btnAddAlbum" class="btn-chip">&#43; 相册</button>
+            <button id="btnTagEdit" class="btn-chip">&#9998; 标签</button>
+            <button id="btnNavigateEdit" class="btn-chip">&#9998; 编辑</button>
+            <button id="btnAI" class="btn-chip primary">&#9889; AI识别</button>
+            <button id="btnDel" class="btn-chip danger">&#128465;</button>
+          </div>
+        </div>
+        ${photo.tags && photo.tags.length>0 ? `<div style="margin-top:14px;display:flex;gap:6px;flex-wrap:wrap;">${photo.tags.map(t => `<span class="tag-pill">${esc(t)}</span>`).join('')}</div>` : ''}
+      </div>
+    `;
+
+    // events
+    container.querySelector('.detail-back').addEventListener('click', () => router.nav(''));
+    container.querySelector('#btnFav').addEventListener('click', async () => {
+      photo.favorite = !photo.favorite;
+      await dbPut('photos', photo);
+      await refreshPhotos();
+      router.nav('photo/'+photoId);
+    });
+    container.querySelector('#btnDel').addEventListener('click', async () => {
+      if (confirm('确认删除这张照片？')) {
+        await dbDelete('photos', photoId);
+        await refreshPhotos();
+        router.nav('');
+        toast('已删除');
+      }
+    });
+    container.querySelector('#btnTagEdit').addEventListener('click', () => {
+      showModal(`
+        <h3>编辑标签</h3>
+        <div class="form-group"><label>文件名</label><input id="editFilename" value="${esc(photo.filename||'')}"></div>
+        <div class="form-group"><label>地点</label><input id="editLocation" value="${esc(photo.location||'')}"></div>
+        <div class="form-group"><label>日期</label><input id="editDate" type="date" value="${esc((photo.date||'').slice(0,10))}"></div>
+        <div class="form-group"><label>标签（逗号分隔）</label><input id="editTags" value="${esc((photo.tags||[]).join(','))}"></div>
+        <div class="btn-row">
+          <button onclick="hideModal()">取消</button>
+          <button class="primary" id="btnSaveTags">保存</button>
+        </div>
+      `);
+      document.getElementById('btnSaveTags').addEventListener('click', async () => {
+        photo.filename = document.getElementById('editFilename').value.trim();
+        photo.location = document.getElementById('editLocation').value.trim();
+        photo.date = document.getElementById('editDate').value;
+        photo.tags = document.getElementById('editTags').value.split(',').map(s=>s.trim()).filter(Boolean);
+        await dbPut('photos', photo);
+        await refreshPhotos();
+        hideModal();
+        router.nav('photo/'+photoId);
+        toast('已保存');
+      });
+    });
+    container.querySelector('#btnAddAlbum').addEventListener('click', () => {
+      let html = '<h3>添加到相册</h3>';
+      if (albums.length === 0) {
+        html += '<p style="color:var(--text-dim);">还没有相册，先去相册页创建一个吧</p>';
+      } else {
+        albums.forEach(a => {
+          const has = (a.photoIds||[]).includes(photoId);
+          html += `<div style="padding:10px;cursor:pointer;border-radius:6px;margin-bottom:6px;border:1px solid var(--border);color:${has?'var(--primary)':'var(--text)'};" data-aid="${a.id}">${has?'&#9745;':'&#9744;'} ${esc(a.name)} (${(a.photoIds||[]).length}张)</div>`;
+        });
+      }
+      html += '<div class="btn-row"><button onclick="hideModal()">关闭</button></div>';
+      showModal(html);
+      document.querySelectorAll('#modalBox [data-aid]').forEach(el => {
+        el.addEventListener('click', async () => {
+          const aid = el.dataset.aid;
+          const album = albums.find(a => a.id === aid);
+          if (!album) return;
+          if (album.photoIds.includes(photoId)) {
+            album.photoIds = album.photoIds.filter(id => id !== photoId);
+          } else {
+            album.photoIds.push(photoId);
+            if (!album.cover) album.cover = photoId;
+          }
+          await dbPut('albums', album);
+          await refreshAlbums();
+          hideModal();
+          toast(album.photoIds.includes(photoId) ? '已添加' : '已移除');
+        });
+      });
+    });
+
+    container.querySelector('#btnNavigateEdit').addEventListener('click', () => router.nav('edit/'+photoId));
+    // AI button
+    container.querySelector('#btnAI').addEventListener('click', async () => {
+      await runAIOnPhoto(photo);
+      await dbPut('photos', photo);
+      await refreshPhotos();
+      router.nav('photo/'+photoId);
+    });
+
+    // navigation
+    container.querySelector('.nav-photo[data-dir="prev"]')?.addEventListener('click', () => {
+      if (idx > 0) router.nav('photo/'+allVisible[idx-1].id);
+    });
+    container.querySelector('.nav-photo[data-dir="next"]')?.addEventListener('click', () => {
+      if (idx < allVisible.length-1) router.nav('photo/'+allVisible[idx+1].id);
+    });
+
+    // keyboard navigation
+    const keyHandler = (e) => {
+      if (e.key === 'ArrowLeft' && idx > 0) router.nav('photo/'+allVisible[idx-1].id);
+      if (e.key === 'ArrowRight' && idx < allVisible.length-1) router.nav('photo/'+allVisible[idx+1].id);
+      if (e.key === 'Escape') router.nav('');
+    };
+    window.addEventListener('keydown', keyHandler, { once: true });
+  },
+
+  // ---- ALBUM VIEW ----
+  async albumView(container, albumId) {
+    const album = await dbGet('albums', albumId);
+    if (!album) { container.innerHTML = '<div class="empty-state"><p>相册不存在</p></div>'; return; }
+    const photos = allPhotos.filter(p => album.photoIds.includes(p.id));
+
+    container.innerHTML = `
+      <button class="back-btn" style="background:none;border:none;color:var(--text-dim);font-size:14px;cursor:pointer;margin-bottom:12px;">&#8592; 返回</button>
+      <h3 style="color:var(--text-bright);margin-bottom:4px;">${esc(album.name)}</h3>
+    `;
+    container.querySelector('.back-btn').addEventListener('click', () => router.nav('albums'));
+
+    // toolbar
+    const tb = document.createElement('div');
+    tb.className = 'toolbar';
+    tb.innerHTML = `
+      <span class="count">${photos.length} 张照片</span>
+      <div class="tb-actions">
+        <button class="tb-bg-btn ${localStorage.getItem('bgImage')?'has-bg-indicator':''}" id="tbBgBtn">背景</button>
+        <button class="tb-sel-btn" id="tbSelBtn">${selectionMode ? '&#10005; 取消' : '选择'}</button>
+        <div class="layout-toggle">
+          <button data-layout="waterfall" class="${layoutMode==='waterfall'?'active':''}">&#9641;</button>
+          <button data-layout="grid" class="${layoutMode==='grid'?'active':''}">&#9640;</button>
+        </div>
+      </div>
+    `;
+    tb.querySelector('#tbSelBtn').addEventListener('click', () => {
+      if (selectionMode) exitSelection(); else enterSelection();
+    });
+    tb.querySelector('#tbBgBtn').addEventListener('click', showBgPicker);
+    tb.querySelector('.layout-toggle').addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      layoutMode = btn.dataset.layout;
+      router._render();
+    });
+    container.appendChild(tb);
+
+    if (photos.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.innerHTML = '<div class="icon">&#128193;</div><p>相册还是空的，去首页添加照片吧</p>';
+      container.appendChild(empty);
+    } else {
+      const grid = document.createElement('div');
+      grid.className = layoutMode === 'waterfall' ? 'waterfall' : 'grid-layout';
+      photos.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'photo-item';
+        item.dataset.pid = p.id;
+        item.innerHTML = `<div class="sel-check"></div><img src="${p.thumbnail||p.data}" alt="${esc(p.filename||'')}" loading="lazy">`;
+        item.addEventListener('click', () => {
+          if (selectionMode) { togglePhotoSelect(p.id); return; }
+          router.nav('photo/'+p.id);
+        });
+        grid.appendChild(item);
+      });
+      container.appendChild(grid);
+    }
+
+    // add photos button
+    const addBtn = document.createElement('button');
+    addBtn.style.cssText = 'margin-top:16px;padding:10px 20px;border-radius:8px;border:1px solid var(--primary);background:var(--primary-dim);color:var(--primary);cursor:pointer;font-size:14px;';
+    addBtn.textContent = '+ 添加照片到相册';
+    addBtn.addEventListener('click', () => {
+      const candidates = allPhotos.filter(p => !p.hidden && !album.photoIds.includes(p.id));
+      if (candidates.length === 0) { toast('没有可添加的照片'); return; }
+      let selected = new Set();
+      const renderPicker = () => {
+        let html = '<h3>选择照片</h3><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:300px;overflow-y:auto;">';
+        candidates.forEach(p => {
+          html += `<div style="position:relative;cursor:pointer;border-radius:6px;overflow:hidden;border:2px solid ${selected.has(p.id)?'var(--primary)':'transparent'};" data-pid="${p.id}">
+            <img src="${p.thumbnail||p.data}" style="width:100%;aspect-ratio:1;object-fit:cover;">
+            ${selected.has(p.id)?'<div style="position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;background:var(--primary);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;">&#10003;</div>':''}
+          </div>`;
+        });
+        html += '</div><div class="btn-row"><button onclick="hideModal()">取消</button><button class="primary" id="btnConfirmAdd">添加选中</button></div>';
+        showModal(html);
+        document.querySelectorAll('#modalBox [data-pid]').forEach(el => {
+          el.addEventListener('click', () => {
+            const pid = el.dataset.pid;
+            if (selected.has(pid)) selected.delete(pid); else selected.add(pid);
+            renderPicker();
+          });
+        });
+        document.getElementById('btnConfirmAdd').addEventListener('click', async () => {
+          album.photoIds = [...new Set([...album.photoIds, ...selected])];
+          if (!album.cover && album.photoIds.length > 0) album.cover = album.photoIds[0];
+          await dbPut('albums', album);
+          await refreshAlbums();
+          await refreshPhotos();
+          hideModal();
+          router.nav('album/'+albumId);
+          toast('已添加');
+        });
+      };
+      renderPicker();
+    });
+    container.appendChild(addBtn);
+  },
+
+  // ---- SETTINGS ----
+  settings(container) {
+    let totalSize = 0;
+    allPhotos.forEach(p => totalSize += (p.size || 0));
+    const stats = [
+      { label: '照片总数', value: allPhotos.length + ' 张' },
+      { label: '收藏照片', value: allPhotos.filter(p=>p.favorite).length + ' 张' },
+      { label: '隐藏照片', value: allPhotos.filter(p=>p.hidden).length + ' 张' },
+      { label: '相册数量', value: albums.length + ' 个' },
+      { label: '存储空间', value: (totalSize/1024/1024).toFixed(1) + ' MB' },
+      { label: '视频数量', value: allPhotos.filter(p=>p.type==='video').length + ' 个' },
+    ];
+    container.innerHTML = `
+      <div style="max-width:540px;">
+        <h3 style="color:var(--text-bright);margin-bottom:20px;font-size:22px;font-weight:700;">&#9881; 设置</h3>
+        <div class="settings-grid">
+          ${stats.map(s => `<div class="settings-row">
+            <span class="label">${s.label}</span>
+            <span class="value">${s.value}</span>
+          </div>`).join('')}
+        </div>
+        <button class="btn-chip danger" style="width:100%;justify-content:center;margin-bottom:10px;" id="btnClearAll">清空所有照片数据</button>
+        <button class="btn-chip" style="width:100%;justify-content:center;" id="btnExport">导出数据（JSON）</button>
+      </div>
+    `;
+    container.querySelector('#btnClearAll').addEventListener('click', async () => {
+      if (confirm('确定要清空所有照片数据？此操作不可撤销！')) {
+        const tx1 = db.transaction('photos', 'readwrite');
+        tx1.objectStore('photos').clear();
+        await new Promise(r => { tx1.oncomplete = r; });
+        const tx2 = db.transaction('albums', 'readwrite');
+        tx2.objectStore('albums').clear();
+        await new Promise(r => { tx2.oncomplete = r; });
+        await refreshPhotos();
+        await refreshAlbums();
+        router.nav('');
+        toast('已清空');
+      }
+    });
+    container.querySelector('#btnExport').addEventListener('click', async () => {
+      const data = {
+        photos: allPhotos,
+        albums: albums,
+        exportedAt: new Date().toISOString()
+      };
+      const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'album-backup-' + new Date().toISOString().slice(0,10) + '.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('已导出');
+    });
+  },
+
+  // ---- EDIT ----
+  async edit(container, photoId) {
+    const photo = await dbGet('photos', photoId);
+    if (!photo) { container.innerHTML = '<div class="empty-state"><p>照片不存在</p></div>'; return; }
+    let T = { rotate: 0, brightness: 100, contrast: 100, saturation: 100, filter: 'none' };
+    let cropMode = false, cropRect = null;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    let img = new Image(); img.src = photo.data;
+
+    const renderCtrl = () => {
+      container.innerHTML = '';
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;';
+      hdr.innerHTML = `<button class="back-btn" style="background:none;border:none;color:var(--text-dim);font-size:14px;cursor:pointer;">&#8592; 返回</button>
+        <button id="btnSaveEdit" style="padding:8px 18px;border-radius:8px;border:1px solid var(--primary);background:var(--primary-dim);color:var(--primary);cursor:pointer;font-size:14px;">保存修改</button>`;
+      container.appendChild(hdr);
+
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'text-align:center;margin-bottom:16px;background:#000;border-radius:10px;overflow:hidden;';
+      canvas.style.cssText = 'max-width:100%;max-height:50vh;';
+      wrap.appendChild(canvas);
+      container.appendChild(wrap);
+
+      const ctrls = document.createElement('div');
+      ctrls.style.cssText = 'display:grid;gap:12px;';
+      ctrls.innerHTML = `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="qa-btn" data-act="rotateL">&#8634; 左转</button>
+          <button class="qa-btn" data-act="rotateR">&#8635; 右转</button>
+          <button class="qa-btn" data-act="crop">&#9988; ${cropMode?'取消裁剪':'裁剪'}</button>
+          <button class="qa-btn" data-act="reset">&#8634; 重置</button>
+        </div>
+        <div style="display:grid;grid-template-columns:80px 1fr;align-items:center;gap:8px;">
+          <span style="font-size:13px;color:var(--text-dim);">亮度</span>
+          <input type="range" min="0" max="200" value="${T.brightness}" data-p="brightness">
+          <span style="font-size:13px;color:var(--text-dim);">对比度</span>
+          <input type="range" min="0" max="200" value="${T.contrast}" data-p="contrast">
+          <span style="font-size:13px;color:var(--text-dim);">饱和度</span>
+          <input type="range" min="0" max="200" value="${T.saturation}" data-p="saturation">
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:12px;color:var(--text-dim);line-height:28px;">滤镜:</span>
+          ${['none','grayscale','sepia','invert'].map(f => `<button class="qa-btn${T.filter===f?' accent':''}" data-flt="${f}" style="font-size:11px;">${f}</button>`).join('')}
+        </div>
+      `;
+      container.appendChild(ctrls);
+
+      container.querySelector('.back-btn').addEventListener('click', () => router.nav('photo/'+photoId));
+      container.querySelector('#btnSaveEdit').addEventListener('click', async () => {
+        photo.data = canvas.toDataURL('image/jpeg', 0.85);
+        photo.thumbnail = await createThumbnail(photo.data, 400);
+        photo.width = canvas.width; photo.height = canvas.height;
+        await dbPut('photos', photo); await refreshPhotos();
+        router.nav('photo/'+photoId); toast('已保存');
+      });
+      ctrls.querySelectorAll('.qa-btn[data-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const a = btn.dataset.act;
+          if (a==='rotateL') T.rotate = (T.rotate-90)%360;
+          if (a==='rotateR') T.rotate = (T.rotate+90)%360;
+          if (a==='crop') { cropMode=!cropMode; cropRect=null; renderCtrl(); return; }
+          if (a==='reset') T = { rotate:0,brightness:100,contrast:100,saturation:100,filter:'none' };
+          redraw();
+        });
+      });
+      ctrls.querySelectorAll('input[type="range"]').forEach(inp => {
+        inp.addEventListener('input', () => { T[inp.dataset.p]=parseInt(inp.value); redraw(); });
+      });
+      ctrls.querySelectorAll('.qa-btn[data-flt]').forEach(btn => {
+        btn.addEventListener('click', () => { T.filter=btn.dataset.flt; renderCtrl(); });
+      });
+      canvas.addEventListener('click', e => {
+        if(!cropMode) return;
+        const r = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / r.width;
+        const scaleY = canvas.height / r.height;
+        const sx = (e.clientX - r.left) * scaleX;
+        const sy = (e.clientY - r.top) * scaleY;
+        if(!cropRect) {
+          cropRect = { x: sx, y: sy, w: 0, h: 0 };
+        } else {
+          cropRect.w = sx - cropRect.x;
+          cropRect.h = sy - cropRect.y;
+          cropRect = null;
+          cropMode = false;
+        }
+        redraw();
+        if(!cropMode) toast('裁剪已应用');
+      });
+      redraw();
+    };
+
+    function redraw() {
+      if(!img.complete){ img.onload=()=>{img.onload=null;redraw();}; return; }
+      const mw = 800;
+      const isVert = Math.abs(T.rotate) % 180 === 90;
+      const srcW = isVert ? img.height : img.width;
+      const srcH = isVert ? img.width : img.height;
+      const s = Math.min(1, mw / srcW);
+      canvas.width = srcW * s;
+      canvas.height = srcH * s;
+
+      ctx.save();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (T.rotate !== 0) {
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(T.rotate * Math.PI / 180);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      } else {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      }
+      ctx.restore();
+
+      // apply named filters with valid values
+      const namedFilters = { grayscale: 'grayscale(1)', sepia: 'sepia(1)', invert: 'invert(1)' };
+      if (namedFilters[T.filter]) {
+        ctx.filter = namedFilters[T.filter];
+        const t = document.createElement('canvas');
+        t.width = canvas.width; t.height = canvas.height;
+        t.getContext('2d').drawImage(canvas, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(t, 0, 0);
+        ctx.filter = '';
+      }
+
+      if (T.brightness !== 100 || T.contrast !== 100 || T.saturation !== 100) {
+        ctx.filter = `brightness(${T.brightness}%) contrast(${T.contrast}%) saturate(${T.saturation}%)`;
+        const t = document.createElement('canvas');
+        t.width = canvas.width; t.height = canvas.height;
+        t.getContext('2d').drawImage(canvas, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(t, 0, 0);
+        ctx.filter = '';
+      }
+
+      if (cropMode && cropRect) {
+        ctx.strokeStyle = '#02be6b';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+      }
+    }
+
+    img.onload=()=>renderCtrl(); if(img.complete)renderCtrl();
+  },
+};
+
+// ============================================================
+//  EVENTS
+// ============================================================
+document.getElementById('hiddenFileInput').addEventListener('change', async e => {
+  const files = Array.from(e.target.files);
+  e.target.value = '';
+  if (files.length) await processFiles(files);
+});
+document.getElementById('btnUpload').addEventListener('click', () => {
+  document.getElementById('hiddenFileInput').click();
+});
+document.getElementById('btnSearch').addEventListener('click', () => router.nav('search'));
+document.getElementById('btnSelAll').addEventListener('click', () => {
+  const grid = document.querySelector('#main .waterfall, #main .grid-layout');
+  const visible = Array.from(grid ? grid.querySelectorAll('.photo-item') : []).map(el => el.dataset.pid).filter(Boolean);
+  const visiblePhotos = allPhotos.filter(p => visible.includes(p.id) && !p.hidden);
+  toggleSelectAll(visiblePhotos);
+});
+document.getElementById('btnSelDelete').addEventListener('click', batchDelete);
+document.getElementById('btnSelShare').addEventListener('click', batchShare);
+document.getElementById('btnSelAlbum').addEventListener('click', batchAddToAlbum);
+document.getElementById('modalBackdrop').addEventListener('click', e => {
+  if (e.target === e.currentTarget) hideModal();
+});
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => router.nav(t.dataset.route));
+});
+
+window.addEventListener('hashchange', () => {
+  const h = location.hash.replace(/^#\/?/, '');
+  router.current = h;
+  router._render();
+});
+
+// ============================================================
+//  AI RECOGNITION
+// ============================================================
+async function runAIOnPhoto(photo) {
+  toast('AI 识别中...');
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = photo.data;
+
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('image load timeout')), 15000);
+    img.onload = () => { clearTimeout(timeout); resolve(); };
+    img.onerror = () => { clearTimeout(timeout); reject(new Error('image load failed')); };
+  });
+
+  // Scene recognition via TensorFlow.js + MobileNet
+  try {
+    if (typeof tf !== 'undefined' && typeof mobilenet !== 'undefined') {
+      const net = await mobilenet.load();
+      const tfImg = tf.browser.fromPixels(img);
+      const predictions = await net.classify(tfImg);
+      if (predictions && predictions.length > 0) {
+        photo.scene = predictions[0].className;
+      }
+      tfImg.dispose();
+      net.dispose();
+    }
+  } catch(e) { console.warn('Scene recognition skipped:', e.message); }
+
+  // Face detection via face-api.js
+  try {
+    if (typeof faceapi !== 'undefined') {
+      await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model');
+      const detections = await faceapi.detectAllFaces(img, new faceapi.TinyFaceDetectorOptions());
+      photo.faces = detections.map(d => ({ x: d.box.x, y: d.box.y, w: d.box.width, h: d.box.height }));
+    }
+  } catch(e) { console.warn('Face detection skipped:', e.message); }
+
+  // OCR via Tesseract.js
+  try {
+    if (typeof Tesseract !== 'undefined') {
+      const result = await Tesseract.recognize(img, 'chi_sim+eng', {
+        logger: m => { if(m.status==='recognizing text'){ const pct=Math.round(m.progress*100); document.getElementById('toast').textContent = 'OCR: '+pct+'%'; } }
+      });
+      photo.ocrText = result.data.text.replace(/\s+/g, ' ').trim().slice(0, 500);
+    }
+  } catch(e) { console.warn('OCR skipped:', e.message); }
+
+  toast('AI 识别完成');
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+async function init() {
+  await openDB();
+  await refreshPhotos();
+  await refreshAlbums();
+  initBg();
+
+  const h = location.hash.replace(/^#\/?/, '');
+  router.current = h;
+  router._render();
+
+  // load optional AI libraries
+  const libs = [
+    { id: 'tfjs', src: 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js' },
+    { id: 'mobilenet', src: 'https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js' },
+    { id: 'faceapi', src: 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js' },
+    { id: 'tesseract', src: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js' },
+    { id: 'exif', src: 'https://cdn.jsdelivr.net/npm/exif-js@2.3.0/exif.min.js' },
+  ];
+  libs.forEach(lib => {
+    if (!document.getElementById('lib-'+lib.id)) {
+      const s = document.createElement('script');
+      s.id = 'lib-'+lib.id;
+      s.src = lib.src;
+      s.async = true;
+      document.head.appendChild(s);
+    }
+  });
+
+  // tilt effect for photo cards
+  document.getElementById('main').addEventListener('mousemove', e => {
+    if (selectionMode) return;
+    const card = e.target.closest('.photo-item');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    const tilt = 35;
+    const sx = -x * 16; const sy = y * 16;
+    const blur = 20 + Math.abs(x + y) * 14;
+    card.style.transition = 'box-shadow .4s ease';
+    card.style.transform = `perspective(800px) rotateY(${x*tilt}deg) rotateX(${-y*tilt}deg) translateZ(6px)`;
+    card.style.boxShadow = `${sx}px ${sy}px ${blur}px rgba(0,0,0,0.18)`;
+  });
+  document.getElementById('main').addEventListener('mouseleave', e => {
+    const card = e.target.closest('.photo-item');
+    if (!card) return;
+    card.style.transition = 'box-shadow .4s ease, transform .5s cubic-bezier(0.25,0.46,0.45,0.94)';
+    card.style.transform = 'perspective(800px) rotateY(0) rotateX(0) translateZ(0)';
+    card.style.boxShadow = '';
+  }, true);
+  document.addEventListener('mouseover', e => {
+    const card = e.target.closest('.photo-item');
+    if (!card) {
+      document.querySelectorAll('.photo-item').forEach(c => {
+        if (!c.matches(':hover')) {
+          c.style.transition = 'box-shadow .4s ease, transform .5s cubic-bezier(0.25,0.46,0.45,0.94)';
+          c.style.transform = 'perspective(800px) rotateY(0) rotateX(0) translateZ(0)';
+          c.style.boxShadow = '';
+        }
+      });
+    }
+  });
+}
+
+init().catch(err => {
+  document.getElementById('main').innerHTML = '<div class="empty-state"><p style="color:var(--accent)">初始化失败：' + esc(err.message) + '</p></div>';
+});
+</script>
+
+</body>
+</html>

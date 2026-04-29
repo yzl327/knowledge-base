@@ -1,0 +1,10 @@
+[
+  {
+    "filename": "sample-01.jpg",
+    "title": "示例照片",
+    "date": "2026-04-28",
+    "location": "北京",
+    "tags": ["示例"],
+    "type": "image"
+  }
+]
